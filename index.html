@@ -800,6 +800,12 @@ function initFirebase() {
     if (!snap.exists()) db.ref('clusters').set(Object.fromEntries(DEFAULT_CLUSTERS.map(c => [c.id, c]))).catch(() => {});
   }).catch(() => {});
 
+  // One-time removal requested by the owner. Check and update atomically so
+  // a card added concurrently cannot be orphaned. Completed cards stay archived.
+  db.ref().once('value').then(() => db.ref().transaction(removeEmptySyncsColumn)).catch(err => {
+    console.error('Could not remove empty syncs column:', err);
+  });
+
   function finishLoad() {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('board').style.display = '';
@@ -817,6 +823,18 @@ function initFirebase() {
       ld.style.display = 'block'; ld.style.color = '#e74c3c'; ld.style.padding = '12px'; ld.style.background = '#fff3f3'; ld.style.borderRadius = '8px';
     }
   }, 10000);
+}
+
+function removeEmptySyncsColumn(data) {
+  if (!data || data.migrations?.removeEmptySyncsColumn) return;
+  const cluster = data.clusters?.syncs;
+  if (!cluster || cluster.name !== 'Синхроны') return;
+  const savedTasks = Object.values(data.tasks || {});
+  if (savedTasks.some(t => t.cluster === 'syncs' && !t.done)) return;
+  savedTasks.filter(t => t.cluster === 'syncs').forEach(t => { t.cluster = ''; });
+  delete data.clusters.syncs;
+  data.migrations = { ...data.migrations, removeEmptySyncsColumn: true };
+  return data;
 }
 
 function fbUpdateTask(id, updates) { db.ref('tasks/' + id).update(updates); }
