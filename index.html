@@ -800,10 +800,17 @@ function initFirebase() {
     if (!snap.exists()) db.ref('clusters').set(Object.fromEntries(DEFAULT_CLUSTERS.map(c => [c.id, c]))).catch(() => {});
   }).catch(() => {});
 
-  // One-time removal requested by the owner. Check and update atomically so
-  // a card added concurrently cannot be orphaned. Completed cards stay archived.
-  db.ref().once('value').then(() => db.ref().transaction(removeEmptySyncsColumn)).catch(err => {
+  // Read only the paths used by the app: root reads may be denied by rules.
+  Promise.all([db.ref('clusters').once('value'), db.ref('tasks').once('value')])
+    .then(([clusterSnap, taskSnap]) => {
+      const updates = emptySyncsColumnUpdates(clusterSnap.val(), taskSnap.val());
+      if (Object.keys(updates).length) return db.ref().update(updates);
+    }).catch(err => {
     console.error('Could not remove empty syncs column:', err);
+    const notice = document.getElementById('loading');
+    notice.textContent = 'Не удалось удалить «Синхроны»: ' + (err.message || err.code);
+    notice.style.display = 'block';
+    notice.style.color = '#c0392b';
   });
 
   function finishLoad() {
@@ -825,16 +832,18 @@ function initFirebase() {
   }, 10000);
 }
 
-function removeEmptySyncsColumn(data) {
-  if (!data || data.migrations?.removeEmptySyncsColumn) return;
-  const cluster = data.clusters?.syncs;
-  if (!cluster || cluster.name !== 'Синхроны') return;
-  const savedTasks = Object.values(data.tasks || {});
-  if (savedTasks.some(t => t.cluster === 'syncs' && !t.done)) return;
-  savedTasks.filter(t => t.cluster === 'syncs').forEach(t => { t.cluster = ''; });
-  delete data.clusters.syncs;
-  data.migrations = { ...data.migrations, removeEmptySyncsColumn: true };
-  return data;
+function emptySyncsColumnUpdates(savedClusters, savedTasks) {
+  const updates = {};
+  const entries = Object.entries(savedTasks || {});
+  Object.entries(savedClusters || {}).forEach(([key, cluster]) => {
+    if ((cluster.name || '').trim().toLowerCase() !== 'синхроны') return;
+    const clusterId = cluster.id || key;
+    const members = entries.filter(([, task]) => task.cluster === clusterId);
+    if (members.some(([, task]) => !task.done)) return;
+    members.forEach(([taskKey]) => { updates['tasks/' + taskKey + '/cluster'] = ''; });
+    updates['clusters/' + key] = null;
+  });
+  return updates;
 }
 
 function fbUpdateTask(id, updates) { db.ref('tasks/' + id).update(updates); }
