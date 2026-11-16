@@ -69,13 +69,15 @@
   .task {
     padding: 10px 12px 10px 28px; border-radius: 6px; margin-bottom: 4px;
     font-size: 13px; line-height: 1.45; cursor: grab;
-    background: #fafbfc; border: 1px solid transparent; transition: all .15s;
+    background: #f3f4f6; border: 1px solid transparent; border-left: 3px solid #9ca3af; transition: all .15s;
     position: relative; user-select: none;
   }
   .task:hover { background: #f0f2f5; border-color: #e0e3e8; }
   .task.dragging { opacity: .4; }
   .task.priority-urgent { border-left: 3px solid #e74c3c; background: #fff5f5; }
   .task.priority-important { border-left: 3px solid #27ae60; background: #eafff3; }
+
+  .task.priority-deferred { border-left: 3px solid #3b82f6; background: #eff6ff; }
 
   .task-text { display: block; word-break: break-word; overflow-wrap: break-word; }
 
@@ -109,9 +111,9 @@
     padding-top: 8px;
     border-top: 1px solid #eee;
   }
-  .task-actions-mobile.show { display: flex; }
+  .task-actions-mobile.show { display: flex; flex-wrap: wrap; }
   .task-actions-mobile button {
-    flex: 1; padding: 8px 4px; border: 1px solid #e0e3e8; background: #fafbfc;
+    flex: 1 1 40%; padding: 8px 4px; border: 1px solid #e0e3e8; background: #fafbfc;
     border-radius: 6px; font-size: 12px; cursor: pointer;
     display: flex; align-items: center; justify-content: center; gap: 4px;
     color: #555; white-space: nowrap;
@@ -119,6 +121,7 @@
   .task-actions-mobile button:hover { background: #f0f2f5; }
   .task-actions-mobile button.important-btn.active { background: #27ae60; color: #fff; border-color: #27ae60; }
   .task-actions-mobile button.urgent-btn.active { background: #e74c3c; color: #fff; border-color: #e74c3c; }
+  .task-actions-mobile button.deferred-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
   .task-actions-mobile button.done-btn.active { background: #999; color: #fff; border-color: #999; }
 
   .task-actions button {
@@ -129,6 +132,8 @@
   .task-actions button:hover { background: #e0e3e8; color: #333; }
   .task-actions button.urgent-btn.active { background: #e74c3c; color: #fff; }
   .task-actions button.important-btn.active { background: #27ae60; color: #fff; }
+
+  .task-actions button.deferred-btn.active { background: #2563eb; color: #fff; }
 
   .task-meta { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; margin-left: 0px; align-items: center; }
 
@@ -454,7 +459,8 @@
   <button id="btn-all" class="active" onclick="showView('all')">Все</button>
   <button id="btn-week" onclick="showView('week')">Эта неделя</button>
   <button id="btn-urgent" onclick="showView('urgent')">🔴 Срочно</button>
-  <button id="btn-important" onclick="showView('important')">🟢 Важно</button>
+  <button id="btn-important" onclick="showView('important')">🟢 Фокус недели</button>
+  <button id="btn-deferred" onclick="showView('deferred')" title="Важное, что не вошло в фокус недели">🔵 Важно, позже</button>
   <button id="btn-waiting" onclick="showView('waiting')">⏳ Ждём</button>
   <button onclick="exportData()">💾 Экспорт JSON</button>
   <button onclick="backupFullHtml()">📦 Полный бэкап (HTML)</button>
@@ -496,8 +502,9 @@
       <div class="side-col">
         <label>Приоритет</label>
         <select id="modal-priority">
-          <option value="">Обычный</option>
-          <option value="important">🟢 Важно</option>
+          <option value="">⚪ Низкий приоритет</option>
+          <option value="important">🟢 Фокус недели</option>
+          <option value="deferred">🔵 Важно, позже (не на этой неделе)</option>
           <option value="urgent">🔴 Срочно</option>
         </select>
         <label>Статус</label>
@@ -831,17 +838,18 @@ function renderBoard() {
   let filtered = tasks.filter(t => !t.done);
   if (currentView === 'urgent') filtered = filtered.filter(t => t.priority === 'urgent');
   if (currentView === 'important') filtered = filtered.filter(t => t.priority === 'important');
+  if (currentView === 'deferred') filtered = filtered.filter(t => t.priority === 'deferred');
   if (currentView === 'waiting') filtered = filtered.filter(t => t.status === 'waiting');
-  if (currentView === 'week') filtered = filtered.filter(t => t.priority === 'urgent' || t.priority === 'important' || t.deadline || t.status === 'waiting');
+  if (currentView === 'week') filtered = filtered.filter(t => t.priority !== 'deferred' && (t.priority === 'urgent' || t.priority === 'important' || t.deadline || t.status === 'waiting'));
 
   const clusters = window.CLUSTERS || DEFAULT_CLUSTERS;
   clusters.forEach(cluster => {
     let clusterTasks = filtered.filter(t => t.cluster === cluster.id);
-    // Sort: urgent (0) → important (1) → normal (2), then by order within group
-    const pWeight = { urgent: 0, important: 1, '': 2 };
+    // Sort: urgent → weekly focus → important later → low priority, then by order
+    const pWeight = { urgent: 0, important: 1, deferred: 2, '': 3 };
     clusterTasks.sort((a, b) => {
-      const pa = pWeight[a.priority] ?? 2;
-      const pb = pWeight[b.priority] ?? 2;
+      const pa = pWeight[a.priority] ?? 3;
+      const pb = pWeight[b.priority] ?? 3;
       if (pa !== pb) return pa - pb;
       return a.order - b.order;
     });
@@ -967,6 +975,7 @@ function createTaskElement(task) {
   let cls = 'task';
   if (task.priority === 'urgent') cls += ' priority-urgent';
   else if (task.priority === 'important') cls += ' priority-important';
+  else if (task.priority === 'deferred') cls += ' priority-deferred';
   div.className = cls;
   div.draggable = true;
   div.dataset.taskId = task.id;
@@ -981,13 +990,15 @@ function createTaskElement(task) {
     <span class="task-text">${escHtml(task.text)}</span>
     <button class="task-actions-toggle" onclick="toggleActionsMobile(this)" title="Действия">⚙</button>
     <div class="task-actions">
-      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="Важно">🟢</button>
+      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="Фокус недели">🟢</button>
+      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="Важно, позже — не на этой неделе">🔵</button>
       <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочно">🔴</button>
       <button onclick="editTask('${task.id}')" title="Редактировать">✏️</button>
       <button onclick="toggleDone('${task.id}')" title="Завершить">✅</button>
     </div>
     <div class="task-actions-mobile${task.done ? ' show' : ''}" data-task-actions="${task.id}">
-      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important');renderBoard();">🟢 Важно</button>
+      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important');renderBoard();">🟢 Фокус недели</button>
+      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred');renderBoard();" title="Не на этой неделе">🔵 Важно, позже</button>
       <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent');renderBoard();">🔴 Срочно</button>
       <button onclick="editTask('${task.id}')">✏️ Изменить</button>
       <button class="done-btn${task.done ? ' active' : ''}" onclick="toggleDone('${task.id}');renderBoard();">${task.done ? '↩ Вернуть' : '✅ Готово'}</button>
