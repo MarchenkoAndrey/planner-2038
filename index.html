@@ -191,14 +191,13 @@
   .done-list { padding: 8px; }
   .done-list.collapsed { display: none; }
 
-  /* Week group in done list */
-  .done-week {
+  .done-group {
     margin-bottom: 8px;
     border-radius: 8px;
     overflow: hidden;
     background: #fafbfc;
   }
-  .done-week-header {
+  .done-group-header {
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 600;
@@ -210,12 +209,12 @@
     user-select: none;
     transition: background .15s;
   }
-  .done-week-header:hover { background: #f0f2f5; }
-  .done-week-header .week-arrow { transition: transform .2s; font-size: 11px; }
-  .done-week-header .week-arrow.collapsed { transform: rotate(-90deg); }
-  .done-week-header .week-count { margin-left: auto; font-size: 11px; color: #bbb; font-weight: 400; }
-  .done-week-items { padding: 4px 8px 8px; }
-  .done-week-items.collapsed { display: none; }
+  .done-group-header::-webkit-details-marker { display: none; }
+  .done-group-header:hover { background: #f0f2f5; }
+  .done-group-arrow { transform: rotate(-90deg); transition: transform .2s; font-size: 11px; }
+  .done-group[open] .done-group-arrow { transform: none; }
+  .done-group-count { margin-left: auto; font-size: 11px; color: #bbb; font-weight: 400; }
+  .done-group-items { padding: 4px 8px 8px; }
 
   .done-item {
     display: flex;
@@ -440,8 +439,8 @@
 
     .done-item { padding: 10px 12px; }
     .done-item .done-cluster { font-size: 10px; padding: 2px 5px; }
-    .done-week-header { padding: 10px 12px; font-size: 12px; }
-    .done-week-items { padding: 4px 6px 8px; }
+    .done-group-header { padding: 10px 12px; font-size: 12px; }
+    .done-group-items { padding: 4px 6px 8px; }
 
     .modal { padding: 16px; max-width: 100vw; width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; }
     .modal-body { flex-direction: column; }
@@ -635,59 +634,6 @@ const DEFAULT_CLUSTERS = [
 ];
 
 // Загружено из Контекст/ppo-tasks-2026-04-11.json
-const SEED_TASKS = [
-  { id: "t1", cluster: "kp", text: "Добавить метрику быстродействия в задачу 1275", status: "waiting", waitingFor: "Миша", priority: "", deadline: "", order: 9, doneAt: "", notes: "" },
-  { id: "t2", cluster: "kp", text: "Исследовать причину свёртывания баз нескольких экземпляров приложений 1275", status: "waiting", waitingFor: "Костя", priority: "", deadline: "", order: 8, done: false, doneAt: "", notes: "" },
-  { id: "t5", cluster: "kp", text: "Добавить метрики быстродействия было-стало в задачу 1487 (оптимизация ПФ)", status: "", waitingFor: "Костя", priority: "", deadline: "", order: 5, doneAt: "", notes: "" },
-  { id: "t6", cluster: "kp", text: "Собрать продуктовые метрики по КП до 20.04 (соблюдение дедлайнов законодательства, метрики значимых релизов, CSI, скорость ответа)", status: "", waitingFor: "", priority: "", deadline: "2026-04-20", order: 2, doneAt: "", notes: "" },
-  { id: "t10", cluster: "kp", text: "Валидировать командные цели КП в матрице на 2026 год по гайду от Вовы", status: "", waitingFor: "Таня Д", priority: "urgent", deadline: "2026-04-12", order: 0, doneAt: "", notes: "Комментарий Сергея З:\n\n1 цель = 1 проблема.\nВ целях порой критерии достижения != решение проблемы. Либо легко достижим.\nСложный язык целей, сходу непонять, что именно делаем.\nПричесать 10 целей, оставить актуальные в период в матрице.\nСвязать с целями HR-направления как на картинке.\nСейчас неявно про наши оптимизации, в какой они цели.\nЭпики в командных целях можно вписывать. А уже в личных как именно достичь.\nСергей нормально относится к целям: оптимизация за счет эпика 1 2 3.\nЧего не хватает — какие проблемы решаем.\nКакую значимую ценность принесем.\nКлючевая проблема - команда не автономна, только с помощью УИТ можно выполнить цели.\n\n-----------------------------------------\n\nЗаметки встречи с Таней\n\nRun & Change — хотят начать считать, Таня соотнесёт с деревом целей и поймет будет ли это новая личная цель Тани, так как связана с рентабельностью.\nИИ-пилот — если подтвердится, можно брать задачи из бэклога напрямую. \nНо компетенции разрабов с ИИ слабые: не умеют работать с API, часть не знает как зарегистрироваться в ChatGPT. Нужно учить.\nКлючевая ценность ИИ — повысить качество кода.\nЭксперты — личная цель Тани.\nЦели команды — схлопнуть 10 целей в ~6, 2 перенести в личные, добавить проблематику из холста в главную NSM\nКПЛЛ — кандидат на задачу ИИ-пилота: сделать абстракцию для мониторинга пользователей\nИзменить цель про людей и их развитие, а конкретика уже в личных.\nРевью в ВС.\n\nЗначимые эпики как способ достижения целей и решения проблематики\nцели Ксюше из нашего дерева (кандидатов пока выделил черным)" },
-  { id: "t11", cluster: "kp", text: "Ответить на вопрос Саши Ж по задаче 1571 в КП", status: "", waitingFor: "", priority: "", deadline: "", order: 6, doneAt: "", notes: "" },
-  { id: "t16", cluster: "kp", text: "Контролировать получение доступа Ксюше к базе КП", status: "waiting", waitingFor: "Даньшина", priority: "urgent", deadline: "", order: 2, doneAt: "2026-04-10T11:45:22.975Z", notes: "", done: true },
-  { id: "t26", cluster: "kp", text: "Провести преданалитику с Альбиной по стажёрам и СДПО", status: "", waitingFor: "", priority: "", deadline: "", order: 10, doneAt: "", notes: "" },
-  { id: "t30", cluster: "kp", text: "Оценить задачи КП на ран и чейндж по методике Вовы", status: "", waitingFor: "", priority: "", deadline: "", order: 4, doneAt: "", notes: "" },
-  { id: "t31", cluster: "kp", text: "Уточнить у Вовы бюджет и варианты развития кадровых сценариев силами КП", status: "", waitingFor: "", priority: "", deadline: "", order: 3, doneAt: "", notes: "" },
-  { id: "t2a", cluster: "kp", text: "Записать заметки по открытым больничным на вики (с Ксюшей)", status: "waiting", waitingFor: "Альбина", priority: "", deadline: "", order: 7, doneAt: "", notes: "Задача Ксюши: послушать, предложить варианты.\nКсюша проверяет как будет работать отзыв из отпуска во время больничного и что при больничном в командировке.\nНужен доступ к КП для моделирования.\n\nБольничный и N сценариев (продление, пересечение).\nУже сейчас процесс с вариациями.\n\nКлючевая проблема: необходимость перерасчетов. \nВ том числе непонятно как проводить переработки и отражать несколько часов работы больного?\n\nПри этом есть интеграции с СФР, но нет понимания как происходит взаимодействие и какие статусы получаем.\n\nГипотеза решения, что проставлять НН в момент открытых больничных, зная дату начала и окончания (из СФР).\nПри официальном закрытии БЛ → менять на Б на даты больничного (как изначально или меньше дней если раньше закрыли). \nПри продлении больничного проставлять НН на новый срок.\nЕсли сотрудник работал в больничном — ждем заявления и выплачиваем премией." },
-  { id: "t3", cluster: "zaika", text: "Сформулировать требования к ИИ-эксперименту по Соколову", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 0, doneAt: "2026-04-08T12:14:28.275Z", notes: "Набрать компетенций, чтобы обучить других в КБА.\nНе сжигать деньги в ИИ.\nНе переписать всё, а ускорять выделение модулей.", done: true },
-  { id: "t4", cluster: "zaika", text: "Протестировать ИИ как рекомендатора для нарезки систем на микросервисы", status: "", waitingFor: "", priority: "", deadline: "", order: 4, doneAt: "", notes: "" },
-  { id: "t8", cluster: "zaika", text: "Поставить задачу Тане М определить кандидатуру на роль приёмника Альбины в проекте Зайка", status: "", waitingFor: "", priority: "", deadline: "", order: 5, doneAt: "", notes: "" },
-  { id: "t9", cluster: "zaika", text: "Подготовить формулировки ограничений Зайка (полномочия + найм экспертов для стейкхолдера)", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 0, doneAt: "", notes: "Нужно описание процессов 2 и 3 уровня, все развилки накопленные годами.\nРасшить Альбину, Олю и Колю — надо ли расшивать?\n\nТимур Исмагилов дал добро изучать Контур НТТ на предмет миграции на 1С.ЗУП.\n\nДля восстановления текущей картинки as is по сценариям мне нужны эксперты. Как минимум: Альбина Пришедько, Оля Тиунова, Слава Шинкарев Костя Абжуев и ты.\nАльбина и Оля — описание бизнес-сценариев, вы с Костей — как это устроено, какие интеграции есть и какие ограничения.\n\nСейчас я формирую паспорт проекта и фиксирую какие и сколько ресурсов необходимо, чтобы проект реализовать и чтоб шел гладко без задержек.\n\nТы, единственный, кто знает как устроено КЗ для Контура в плане обвязок и кастомных деталей.\nПодскажи, пожалуйста, сколько времени ты бы мог выделять на этот проект? (Если нет, то почему и какие условия, чтобы был ответ да)." },
-  { id: "t17", cluster: "zaika", text: "Зафиксировать итоги встречи со Сбером (опыт 2029)", status: "", waitingFor: "", priority: "", deadline: "", order: 6, doneAt: "", notes: "" },
-  { id: "t19", cluster: "zaika", text: "Запросить у рисковиков ОС по промедлению миграции устаревших систем", status: "", waitingFor: "", priority: "", deadline: "", order: 3, doneAt: "", notes: "<ol style=\"color: rgb(0, 0, 0); font-size: 15px;\"><li>Рост доли экселек (новые процессы)</li><li>Посчитать % новой функциональности</li><li>Контроли, оценка.</li></ol>" },
-  { id: "t21", cluster: "zaika", text: "Заполнить анкету по ЗУП как кандидату миграции", status: "", waitingFor: "", priority: "", deadline: "", order: 7, doneAt: "", notes: "" },
-  { id: "t13", cluster: "org", text: "Собрать таблицу стейкхолдеров проекта по единой оргструктуре", status: "", waitingFor: "", priority: "", deadline: "", order: 0, doneAt: "", notes: "Добавить что РЭВС может стать командой изменений." },
-  { id: "t27", cluster: "org", text: "Определить роль ВБП и статус по методике оргдизайна", status: "", waitingFor: "", priority: "", deadline: "", order: 2, doneAt: "", notes: "" },
-  { id: "t14", cluster: "hrbp", text: "Вынести HRBP в отдельный свимлайн в кайтене", status: "", waitingFor: "", priority: "", deadline: "", order: 1, doneAt: "", notes: "" },
-  { id: "t15", cluster: "hrbp", text: "Провести ревью разделов дискавери HRBP (Саша Х)", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 0, doneAt: "", notes: "" },
-  { id: "t20", cluster: "hrbp", text: "Валидировать и заполнить таблицы сценариев HRBP на вики (с Олей)", status: "", waitingFor: "", priority: "", deadline: "", order: 3, doneAt: "", notes: "" },
-  { id: "t32", cluster: "org", text: "Зафиксировать резюме двух встреч с HRBP по оргразвитию", status: "", waitingFor: "", priority: "", deadline: "", order: 1, doneAt: "", notes: "" },
-  { id: "t7", cluster: "ppo", text: "Агрегировать ОС по продакту КД с помощью ИИ", status: "", waitingFor: "", priority: "", deadline: "", order: 1, doneAt: "", notes: "" },
-  { id: "t7b", cluster: "ppo", text: "Организовать встречу на троих с Димой по дальнейшим шагам с КД", status: "", waitingFor: "", priority: "", deadline: "", order: 2, doneAt: "", notes: "" },
-  { id: "t18", cluster: "ppo", text: "Заполнить паспорт проекта масштабирования шины", status: "", waitingFor: "", priority: "", deadline: "", order: 3, doneAt: "", notes: "" },
-  { id: "t28", cluster: "ppo", text: "Узнать источник стоимости ФТЕ на 1 сотрудника (Таня Б, Катя Л)", status: "", waitingFor: "", priority: "", deadline: "", order: 4, doneAt: "", notes: "" },
-  { id: "t12", cluster: "admin", text: "Попросить Яну Мотрий дать ОС по упрощению артефактов аналитика ППО", status: "", waitingFor: "", priority: "", deadline: "", order: 4, doneAt: "", notes: "" },
-  { id: "t22", cluster: "admin", text: "Валидировать цели проджекта Олега в ППО", status: "waiting", waitingFor: "Олег", priority: "", deadline: "", order: 3, doneAt: "", notes: "" },
-  { id: "t23", cluster: "kp", text: "Валидировать цели МР КП по гайду от Вовы", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 1, doneAt: "2026-04-09T10:14:43.419Z", notes: "", done: true },
-  { id: "t24", cluster: "admin", text: "Согласовать свои цели с руководителем", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 0, doneAt: "2026-04-10T04:42:26.078Z", notes: "", done: true },
-  { id: "t29", cluster: "admin", text: "Составить конспект встреч обучения проектов (расшифровки + выжимка применимого)", status: "", waitingFor: "", priority: "", deadline: "", order: 5, doneAt: "", notes: "таблицы противников" },
-  { id: "t25", cluster: "admin", text: "Составить ИПР для себя и Олега", status: "", waitingFor: "", priority: "", deadline: "", order: 6, doneAt: "", notes: "" },
-  { id: "t33", cluster: "admin", text: "Привлечь HRBP к кейсу Ксюши (приземление в корректную ФЗ)", status: "waiting", waitingFor: "Сивкова", priority: "urgent", deadline: "", order: 1, doneAt: "", notes: "Отдельный тред с Таней" },
-  { id: "sync1", cluster: "syncs", text: "Таня Дредитова", status: "", waitingFor: "", priority: "", deadline: "", order: 0, doneAt: "", notes: "1. Ксюша - 2-я линия ТП, была подопытным. \nПотом уже учить первую линию премудростям.\nЦель - брать еще больше задач, не привлекая разработчиков.\n→ Придумать свимлайн для задач Ксюши в ютреке\n→ Тане скинули данные по экспертам, но пока нет времени свести.\nТак поймем реальную ценность экспертов\n2. Сформировать требования принимающей команды по регистратору.\nТекущая команда не для развития, бас-фактор по С#. Нужно оценить бэклог!!!\n→ Оля Шмидт готова давать фронта, если придем заранее.\n3. С Лидой начинаем допытывание (она осознает, что не тянет, но не осознает, что из-за этого могут уволить), нужны документальные доказательства, пруфы.\n→ передан контекст в ФЗ.\n4. Миша. 3 месяца испыталки завершается 27.05.26. Набор пруфов.\nВ начале мая дадим 2 стола.\n5. Ран и чейндж, глоссарий и термины ВС.\n→ получили от Вовы.\n6. Перераспределение сервисов\n→ Таня напишет письмо\n7. Производственные метрики\n→ Переезд на суперсет приоритетная задача у Тани\n8. Помощь мидлам разработки в бизнесовой оценке задач техкачества — да." },
-  { id: "sync2", cluster: "syncs", text: "Сергей Анохин", status: "", waitingFor: "", priority: "", deadline: "", order: 1, doneAt: "", notes: "" },
-  { id: "sync3", cluster: "syncs", text: "Олег Клюев", status: "", waitingFor: "", priority: "", deadline: "", order: 2, doneAt: "", notes: "Уведомления\nПивот на валидацию гипотез (например: предпочтительный канал коммуникации или изменение культуры про чтение почты) и создание масштабируемого решения.\nКлючевая метрика: повышение конверсии в действие и убрать ручной подстраховочный труд кадровиков." },
-  { id: "sync4", cluster: "syncs", text: "Вова Верещагин", status: "", waitingFor: "", priority: "", deadline: "", order: 3, doneAt: "", notes: "" },
-  { id: "sync5", cluster: "syncs", text: "Андрей Соколов", status: "", waitingFor: "", priority: "", deadline: "", order: 4, doneAt: "", notes: "" },
-  { id: "sync6", cluster: "syncs", text: "Саша Ходченков", status: "", waitingFor: "", priority: "", deadline: "", order: 5, doneAt: "", notes: "" },
-  { id: "sync7", cluster: "syncs", text: "Сергей Злобин", status: "", waitingFor: "", priority: "", deadline: "", order: 6, doneAt: "", notes: "Как занести задачи в КД, чтобы приложили усилие КАК организовать." },
-  { id: "sync8", cluster: "syncs", text: "Ксюша Алалыкина", status: "", waitingFor: "", priority: "", deadline: "", order: 7, doneAt: "", notes: "Если у Ксюши заканчиваются задачи — маякнет, прорыщу бэклог." },
-  { id: "t1775673052328d8w13", cluster: "admin", text: "Подготовить тезисы для летучки УИТ", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 0, doneAt: "2026-04-09T03:47:58.140Z", notes: "", done: true },
-  { id: "t17756732360774dyx8", cluster: "syncs", text: "Альбина Пришедько", status: "", waitingFor: "", priority: "", deadline: "", order: 8, doneAt: "", notes: "1. Ксюша — руки разбирать КП.\nЕсли не брать приемника, то кажется ОК.\n\n2. Ждем ТЗ по открытым больничным\n3. Ждем ТЗ по наставничеству.", done: false },
-  { id: "t1775712912041y22ng", cluster: "zaika", text: "Заполнение анкеты ЗУП", status: "waiting", waitingFor: "Альбина, Тиунова", priority: "", deadline: "", order: 2, doneAt: "", notes: "", done: false },
-  { id: "t1775795835521vtkbb", cluster: "zaika", text: "Написать резюме по встрече с Наливайко и наметить следующие шаги", status: "", waitingFor: "", priority: "", deadline: "", order: 1, doneAt: "", notes: "<div>Тир-1</div><div><br></div><div>Кажется, нам не нужна приоритезация Дениса, чтобы действовать.</div><div>Для зайки надо абстракция кплл, это наш тир 1.</div><div>Нам ничего не мешает сказать Денису, го нашими силами решать</div><div><br></div>", done: false },
-  { id: "t1775796057411lxdsc", cluster: "admin", text: "Заполнить метрики 1 кв по КП", status: "", waitingFor: "", priority: "", deadline: "", order: 2, doneAt: "", notes: "https://docs.google.com/spreadsheets/d/1iWuQK07fEVayR6wRV0UKJtoPrP6dzxOsTKZcI_VuzsY/edit?gid=1496466742#gid=1496466742<div><br></div><div>Подробнее в ММ.</div>", done: false },
-  { id: "t1775799002616tx6tj", cluster: "ppo", text: "Провести дискавери с Тиуновой по справкам", status: "waiting", waitingFor: "Клюев", priority: "urgent", deadline: "", order: 0, doneAt: "", notes: "", done: false },
-  { id: "t1775821554136cibrh", cluster: "kp", text: "Подготовить контекст по 1518 на дейлик в Пн", status: "", waitingFor: "", priority: "urgent", deadline: "", order: 1, doneAt: "", notes: "Попрошу тебя рассказать контекст по задаче <a href=\"https://yt.skbkontur.ru/issue/KPK-1518\" rel=\"noreferrer\" target=\"_blank\">KPK-1518</a> Доработать процесс приема неявок УКС - выявление существующих неявок не только по табелю на дейлике в понедельник, чтобы разработчики оценили. От этого будут зависеть сроки и приоритеты задач, которые я положу в Мишу и они пойдут в тот самый отчёт по его работе в конце апреля.", done: false }
-];
-
 let tasks = [];
 let currentView = 'all';
 let editingTaskId = null;
@@ -757,26 +703,7 @@ function initFirebase() {
 
   db.ref('tasks').on('value', snap => {
     const data = snap.val();
-    if (data) {
-      tasks = Object.values(data);
-    } else {
-      const seedObj = {};
-      SEED_TASKS.forEach(t => {
-        seedObj[t.id] = {
-          id: t.id, cluster: t.cluster, text: t.text,
-          notes: t.notes || '', status: t.status || '',
-          waitingFor: t.waitingFor || '', priority: t.priority || '',
-          deadline: t.deadline || '', order: t.order !== undefined ? t.order : 999,
-          done: t.done || false, doneAt: t.doneAt || ''
-        };
-      });
-      db.ref('tasks').set(seedObj).catch(() => {
-        tasks = SEED_TASKS.map(t => ({...t, status: t.status || '', waitingFor: t.waitingFor || '', priority: t.priority || '', deadline: t.deadline || '', order: t.order !== undefined ? t.order : 999, doneAt: t.doneAt || '', notes: t.notes || '', done: t.done || false}));
-        if (!fbReady) { fbReady = true; finishLoad(); }
-        renderBoard(); renderDone();
-      });
-      return;
-    }
+    tasks = Object.values(data || {});
     tasks.forEach(t => {
       if (!('status' in t)) t.status = '';
       if (!('waitingFor' in t)) t.waitingFor = '';
@@ -791,7 +718,7 @@ function initFirebase() {
   }, err => {
     console.error('Firebase tasks error:', err);
     setStatus('Ошибка задач: ' + (err.message || err.code), true);
-    tasks = SEED_TASKS.map(t => ({...t, status: t.status || '', waitingFor: t.waitingFor || '', priority: t.priority || '', deadline: t.deadline || '', order: t.order !== undefined ? t.order : 999, doneAt: t.doneAt || '', notes: t.notes || '', done: t.done || false}));
+    tasks = [];
     if (!fbReady) { fbReady = true; finishLoad(); }
     renderBoard(); renderDone();
   });
@@ -822,7 +749,7 @@ function initFirebase() {
   setTimeout(() => {
     if (!fbReady) {
       fbReady = true;
-      tasks = SEED_TASKS.map(t => ({...t, status: t.status || '', waitingFor: t.waitingFor || '', priority: t.priority || '', deadline: t.deadline || '', order: t.order !== undefined ? t.order : 999, doneAt: t.doneAt || '', notes: t.notes || '', done: t.done || false}));
+      tasks = [];
       window.CLUSTERS = [...DEFAULT_CLUSTERS];
       finishLoad(); renderBoard(); renderDone();
       const ld = document.getElementById('loading');
@@ -1049,103 +976,67 @@ function toggleActionsMobile(btn) {
   }
 }
 
-function getWeekKey(dateStr) {
-  if (!dateStr) return 'unknown';
-  const d = new Date(dateStr);
-  // Понедельник — первый день недели
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  const monday = new Date(d);
-  monday.setDate(diff);
-  return monday.toISOString().slice(0, 10);
-}
-
-function formatWeekRange(mondayStr) {
-  const monday = new Date(mondayStr);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  const opts = { day: 'numeric', month: 'short' };
-  const m = monday.toLocaleDateString('ru-RU', opts);
-  const s = sunday.toLocaleDateString('ru-RU', opts);
-  const year = sunday.getFullYear();
-  // Если неделя跨越 год
-  if (monday.getFullYear() !== year) {
-    return `${m} — ${s} ${year}`;
-  }
-  return `${m} — ${s}`;
-}
+const DONE_ARCHIVE_AGE = 7 * 24 * 60 * 60 * 1000;
+let doneArchiveTimer;
 
 function renderDone() {
   const doneList = document.getElementById('done-list');
   const doneCount = document.getElementById('done-count');
-  const doneTasks = tasks.filter(t => t.done);
+  const doneTasks = tasks.filter(task => task.done).map(task => {
+    const completedAt = Date.parse(task.doneAt);
+    return { task, completedAt: Number.isFinite(completedAt) ? completedAt : -Infinity };
+  });
   doneCount.textContent = doneTasks.length ? `(${doneTasks.length})` : '';
+  clearTimeout(doneArchiveTimer);
 
   if (doneTasks.length === 0) {
     doneList.innerHTML = '<div class="empty-hint">Пока нет завершённых</div>';
     return;
   }
 
-  // Group by week
-  const weeks = {};
-  doneTasks.forEach(t => {
-    const wk = getWeekKey(t.doneAt);
-    if (!weeks[wk]) weeks[wk] = [];
-    weeks[wk].push(t);
-  });
+  doneTasks.sort((a, b) => b.completedAt - a.completedAt);
+  const now = Date.now();
+  const archiveCutoff = now - DONE_ARCHIVE_AGE;
+  const recent = doneTasks.filter(entry => entry.completedAt > archiveCutoff);
+  const archive = doneTasks.filter(entry => entry.completedAt <= archiveCutoff);
 
-  // Sort weeks descending (newest first)
-  const sortedWeeks = Object.keys(weeks).sort((a, b) => b.localeCompare(a));
-
-  let html = '';
-  sortedWeeks.forEach(weekKey => {
-    const weekTasks = weeks[weekKey].sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
-    const label = weekKey === 'unknown' ? 'Без даты' : formatWeekRange(weekKey);
-
-    html += `<div class="done-week">
-      <div class="done-week-header" onclick="toggleWeek(this)">
-        <span class="week-arrow">▼</span>
-        <span>${escHtml(label)}</span>
-        <span class="week-count">${weekTasks.length}</span>
-      </div>
-      <div class="done-week-items collapsed">
-    `;
-
-    weekTasks.forEach(t => {
-      const ci = getClusterInfo(t.cluster);
-      html += `<div class="done-item">
-        <span class="done-cluster" style="background:${ci.color}22;color:${ci.color}">${escHtml(ci.name)}</span>
-        <span class="done-text done">${escHtml(t.text)}</span>
-        <span class="done-date">${formatDate(t.doneAt)}</span>
-        <button class="done-undo" onclick="toggleDone('${t.id}')" title="Вернуть">↩</button>
+  const groups = [
+    { id: 'done-recent', title: 'Недавние завершённые', entries: recent, openByDefault: true },
+    { id: 'done-archive', title: 'Архив', entries: archive, openByDefault: false },
+  ];
+  doneList.innerHTML = groups.filter(group => group.entries.length).map(group => {
+    const isOpen = document.getElementById(group.id)?.open ?? group.openByDefault;
+    const items = group.entries.map(({ task, completedAt }) => {
+      const cluster = getClusterInfo(task.cluster);
+      const date = Number.isFinite(completedAt) ? formatDate(task.doneAt) : 'Без даты';
+      return `<div class="done-item">
+        <span class="done-cluster" style="background:${cluster.color}22;color:${cluster.color}">${escHtml(cluster.name)}</span>
+        <span class="done-text done">${escHtml(task.text)}</span>
+        <span class="done-date">${date}</span>
+        <button class="done-undo" onclick="toggleDone('${task.id}')" title="Вернуть">↩</button>
       </div>`;
-    });
+    }).join('');
 
-    html += `</div></div>`;
-  });
+    return `<details class="done-group" id="${group.id}"${isOpen ? ' open' : ''}>
+      <summary class="done-group-header">
+        <span class="done-group-arrow" aria-hidden="true">▼</span>
+        <span>${group.title}</span>
+        <span class="done-group-count">${group.entries.length}</span>
+      </summary>
+      <div class="done-group-items">${items}</div>
+    </details>`;
+  }).join('');
+  enhanceDoneItemsWithNotes(doneTasks.map(entry => entry.task));
 
-  doneList.innerHTML = html;
-  enhanceDoneItemsWithNotes();
+  const nextToArchive = recent.at(-1);
+  if (nextToArchive) {
+    const delay = nextToArchive.completedAt + DONE_ARCHIVE_AGE - now;
+    doneArchiveTimer = setTimeout(renderDone, Math.min(delay, DONE_ARCHIVE_AGE));
+  }
 }
 
-function toggleWeek(headerEl) {
-  const items = headerEl.nextElementSibling;
-  const arrow = headerEl.querySelector('.week-arrow');
-  items.classList.toggle('collapsed');
-  arrow.classList.toggle('collapsed');
-}
-
-function enhanceDoneItemsWithNotes() {
-  const orderedDoneTasks = tasks
-    .filter(t => t.done)
-    .sort((a, b) => {
-      const weekA = getWeekKey(a.doneAt);
-      const weekB = getWeekKey(b.doneAt);
-      if (weekA !== weekB) return weekB.localeCompare(weekA);
-      return (b.doneAt || '').localeCompare(a.doneAt || '');
-    });
-
-  const doneItems = document.querySelectorAll('.done-week .done-item');
+function enhanceDoneItemsWithNotes(orderedDoneTasks) {
+  const doneItems = document.querySelectorAll('#done-list .done-item');
   doneItems.forEach((itemEl, index) => {
     const task = orderedDoneTasks[index];
     if (!task || !taskHasNotes(task)) return;
