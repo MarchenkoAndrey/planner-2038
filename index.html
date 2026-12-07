@@ -457,9 +457,10 @@
 <div class="controls">
   <button id="btn-all" class="active" onclick="showView('all')">Все</button>
   <button id="btn-week" onclick="showView('week')">Эта неделя</button>
-  <button id="btn-urgent" onclick="showView('urgent')">🔴 Срочно</button>
-  <button id="btn-important" onclick="showView('important')">🟢 Фокус недели</button>
-  <button id="btn-deferred" onclick="showView('deferred')" title="Важное, что не вошло в фокус недели">🟠 Важно, позже</button>
+  <button id="btn-deferred" onclick="showView('deferred')" title="Двигает к цели, а отсрочка на день-два создаст проблему">🟠 К цели и срочно</button>
+  <button id="btn-urgent" onclick="showView('urgent')" title="Отсрочка на день-два создаст проблему, связи с текущей целью нет">🔴 Срочная обязаловка</button>
+  <button id="btn-important" onclick="showView('important')" title="Двигает к цели, можно запланировать">🟢 К цели</button>
+  <button id="btn-backlog" onclick="showView('backlog')" title="Нет связи с текущей целью и близкого риска">⬜ Бэклог</button>
   <button id="btn-waiting" onclick="showView('waiting')">⏳ Ждём</button>
   <button onclick="exportData()">💾 Экспорт JSON</button>
   <button onclick="backupFullHtml()">📦 Полный бэкап (HTML)</button>
@@ -499,12 +500,12 @@
         <div class="notes-editor" id="modal-notes" contenteditable="true" data-placeholder="Быстрые заметки по задаче..."></div>
       </div>
       <div class="side-col">
-        <label>Приоритет</label>
+        <label for="modal-priority">Цвет задачи</label>
         <select id="modal-priority">
-          <option value="">⚪ Низкий приоритет</option>
-          <option value="important">🟢 Фокус недели</option>
-          <option value="deferred">🟠 Важно, позже (не на этой неделе)</option>
-          <option value="urgent">🔴 Срочно</option>
+          <option value="">⬜ Бэклог</option>
+          <option value="important">🟢 К цели</option>
+          <option value="urgent">🔴 Срочная обязаловка</option>
+          <option value="deferred">🟠 К цели и срочно</option>
         </select>
         <label>Статус</label>
         <select id="modal-status">
@@ -793,14 +794,16 @@ function renderBoard() {
   if (currentView === 'urgent') filtered = filtered.filter(t => t.priority === 'urgent');
   if (currentView === 'important') filtered = filtered.filter(t => t.priority === 'important');
   if (currentView === 'deferred') filtered = filtered.filter(t => t.priority === 'deferred');
+  if (currentView === 'backlog') filtered = filtered.filter(t => !t.priority);
   if (currentView === 'waiting') filtered = filtered.filter(t => t.status === 'waiting');
-  if (currentView === 'week') filtered = filtered.filter(t => t.priority !== 'deferred' && (t.priority === 'urgent' || t.priority === 'important' || t.deadline || t.status === 'waiting'));
+  if (currentView === 'week') {
+    filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent' || t.priority === 'important' || t.deadline || t.status === 'waiting');
+  }
 
   const clusters = window.CLUSTERS || DEFAULT_CLUSTERS;
   clusters.forEach(cluster => {
     let clusterTasks = filtered.filter(t => t.cluster === cluster.id);
-    // Sort: urgent → weekly focus → important later → low priority, then by order
-    const pWeight = { urgent: 0, important: 1, deferred: 2, '': 3 };
+    const pWeight = { deferred: 0, urgent: 1, important: 2, '': 3 };
     clusterTasks.sort((a, b) => {
       const pa = pWeight[a.priority] ?? 3;
       const pb = pWeight[b.priority] ?? 3;
@@ -944,16 +947,16 @@ function createTaskElement(task) {
     <span class="task-text">${escHtml(task.text)}</span>
     <button class="task-actions-toggle" onclick="toggleActionsMobile(this)" title="Действия">⚙</button>
     <div class="task-actions">
-      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="Фокус недели">🟢</button>
-      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="Важно, позже — не на этой неделе">🟠</button>
-      <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочно">🔴</button>
+      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели">🟢</button>
+      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="К цели и срочно">🟠</button>
+      <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочная обязаловка">🔴</button>
       <button onclick="editTask('${task.id}')" title="Редактировать">✏️</button>
       <button onclick="toggleDone('${task.id}')" title="Завершить">✅</button>
     </div>
     <div class="task-actions-mobile${task.done ? ' show' : ''}" data-task-actions="${task.id}">
-      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important');renderBoard();">🟢 Фокус недели</button>
-      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred');renderBoard();" title="Не на этой неделе">🟠 Важно, позже</button>
-      <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent');renderBoard();">🔴 Срочно</button>
+      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important');renderBoard();">🟢 К цели</button>
+      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred');renderBoard();">🟠 К цели и срочно</button>
+      <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent');renderBoard();">🔴 Срочная обязаловка</button>
       <button onclick="editTask('${task.id}')">✏️ Изменить</button>
       <button class="done-btn${task.done ? ' active' : ''}" onclick="toggleDone('${task.id}');renderBoard();">${task.done ? '↩ Вернуть' : '✅ Готово'}</button>
     </div>
