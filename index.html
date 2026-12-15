@@ -100,8 +100,7 @@
 
   .task-actions { display: none; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   @media (min-width: 769px) and (hover: hover) {
-    .task:hover .task-actions, .task:focus-visible .task-actions,
-    .task:has(.task-actions :focus-visible) .task-actions { display: flex; }
+    .task:hover .task-actions, .task:focus-within .task-actions { display: flex; }
   }
 
   /* Mobile action toggle */
