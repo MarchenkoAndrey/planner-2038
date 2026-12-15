@@ -98,7 +98,7 @@
   }
   .task:hover .drag-handle { color: #999; }
 
-  .task-actions { display: none; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .task-actions { display: none; gap: 3px; margin-top: 6px; }
   @media (min-width: 769px) and (hover: hover) {
     .task:hover .task-actions, .task:focus-within .task-actions { display: flex; }
   }
@@ -114,11 +114,10 @@
   .task-actions-toggle.open { background: #e0e3e8; color: #333; }
 
   .task-actions button {
-    min-width: 24px; min-height: 24px; padding: 2px 4px; border: none; background: transparent;
+    width: 22px; min-height: 24px; padding: 0; border: none; background: transparent;
     cursor: pointer; border-radius: 4px; font-size: 12px;
-    display: flex; align-items: center; justify-content: center; gap: 4px; color: #555;
+    display: flex; align-items: center; justify-content: center; color: #555;
   }
-  .task-action-label { display: none; }
   .task-actions button:hover { background: #e0e3e8; color: #333; }
   .task-actions button.urgent-btn.active { background: #b91c1c; color: #fff; }
   .task-actions button.important-btn.active { background: #27ae60; color: #fff; }
@@ -129,8 +128,7 @@
   @media (max-width: 768px), (hover: none) {
     .task-actions-toggle { display: flex; }
     .task-actions.show { display: flex; }
-    .task-actions button { flex: 1 1 40%; padding: 8px 4px; background: #fafbfc; }
-    .task-action-label { display: inline; }
+    .task-actions button { flex: 1; min-height: 36px; background: #fafbfc; }
   }
 
   .task-meta { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; margin-left: 0px; align-items: center; }
@@ -980,13 +978,12 @@ function createTaskElement(task, day) {
     </div>
     ${meta.length ? '<div class="task-meta">' + meta.join('') + '</div>' : ''}
     <div class="task-actions">
-      <button type="button" class="task-focus" aria-pressed="${starred}" aria-label="В фокусе на сегодня" title="${focusLabel}"><span aria-hidden="true">${starred ? '★' : '☆'}</span><span class="task-action-label">${focusLabel}</span></button>
-      <button type="button" class="task-wait" aria-pressed="${waiting}" aria-label="На паузе" title="${waitLabel}"><span aria-hidden="true">⏳</span><span class="task-action-label">${waitLabel}</span></button>
-      <button type="button" class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели" aria-label="К цели">🟢 <span class="task-action-label">К цели</span></button>
-      <button type="button" class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="К цели и срочно" aria-label="К цели и срочно">🟠 <span class="task-action-label">К цели и срочно</span></button>
-      <button type="button" class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочная обязаловка" aria-label="Срочная обязаловка">🔴 <span class="task-action-label">Срочная обязаловка</span></button>
-      <button type="button" onclick="editTask('${task.id}')" title="Редактировать" aria-label="Редактировать">✏️ <span class="task-action-label">Изменить</span></button>
-      <button type="button" onclick="toggleDone('${task.id}')" title="Завершить" aria-label="Завершить">✅ <span class="task-action-label">Готово</span></button>
+      <button type="button" class="task-focus" aria-pressed="${starred}" aria-label="В фокусе на сегодня" title="${focusLabel}">${starred ? '★' : '☆'}</button>
+      <button type="button" class="task-wait" aria-pressed="${waiting}" aria-label="На паузе" title="${waitLabel}">⏳</button>
+      <button type="button" class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели" aria-label="К цели">🟢</button>
+      <button type="button" class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="К цели и срочно" aria-label="К цели и срочно">🟠</button>
+      <button type="button" class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочная обязаловка" aria-label="Срочная обязаловка">🔴</button>
+      <button type="button" onclick="toggleDone('${task.id}')" title="Завершить" aria-label="Завершить">✅</button>
     </div>
   `;
 
