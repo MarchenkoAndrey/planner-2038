@@ -74,13 +74,14 @@
   }
   .task:hover { background: #f0f2f5; border-color: #e0e3e8; }
   .task.dragging { opacity: .4; }
-  .task.priority-urgent { border-left: 3px solid #e74c3c; background: #fff5f5; }
+  .task.priority-urgent { border: 1px solid #f87171; border-left: 5px solid #b91c1c; background: #fecaca; }
+  .task.priority-urgent:hover { background: #fdb5b9; }
   .task.priority-important { border-left: 3px solid #27ae60; background: #eafff3; }
 
   .task.priority-deferred { border-left: 3px solid #d97706; background: #fff3e2; }
 
-  .task-text { display: block; padding-right: 32px; word-break: break-word; overflow-wrap: break-word; }
-  .task-focus {
+  .task-text { display: block; padding-right: 64px; word-break: break-word; overflow-wrap: break-word; }
+  .task-focus, .task-wait {
     position: absolute; top: 4px; right: 4px; width: 30px; height: 30px;
     padding: 0; border: 1px solid transparent; border-radius: 6px;
     background: transparent; color: #555f70; font-size: 22px; line-height: 1;
@@ -88,7 +89,11 @@
   }
   .task-focus:hover { background: #fef3c7; }
   .task-focus[aria-pressed="true"] { background: #fde68a; border-color: #eab308; color: #78350f; }
-  .task-focus:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  .task-wait { right: 36px; font-size: 16px; }
+  .task-wait[aria-pressed="false"] span { filter: grayscale(1); opacity: .7; }
+  .task-wait:hover { background: #e0e7ff; }
+  .task-wait[aria-pressed="true"] { background: #dbeafe; border-color: #3b82f6; }
+  .task-focus:focus-visible, .task-wait:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
   .focus-notice { margin: 0 0 10px; color: #78350f; font-size: 13px; }
   .focus-notice:empty { display: none; }
 
@@ -100,14 +105,14 @@
   .task:hover .drag-handle { color: #999; }
 
   .task .task-actions {
-    position: absolute; top: 6px; right: 38px; display: none; gap: 2px;
+    position: absolute; top: 6px; right: 70px; display: none; gap: 2px;
   }
   .task:hover .task-actions { display: flex; }
 
   /* Mobile action toggle */
   .task-actions-toggle {
     display: none;
-    position: absolute; top: 6px; right: 38px;
+    position: absolute; top: 6px; right: 70px;
     width: 24px; height: 24px; border: none; background: transparent;
     cursor: pointer; border-radius: 4px; font-size: 14px;
     align-items: center; justify-content: center; color: #aaa;
@@ -131,7 +136,7 @@
   }
   .task-actions-mobile button:hover { background: #f0f2f5; }
   .task-actions-mobile button.important-btn.active { background: #27ae60; color: #fff; border-color: #27ae60; }
-  .task-actions-mobile button.urgent-btn.active { background: #e74c3c; color: #fff; border-color: #e74c3c; }
+  .task-actions-mobile button.urgent-btn.active { background: #b91c1c; color: #fff; border-color: #b91c1c; }
   .task-actions-mobile button.deferred-btn.active { background: #b45309; color: #fff; border-color: #b45309; }
   .task-actions-mobile button.done-btn.active { background: #999; color: #fff; border-color: #999; }
 
@@ -141,7 +146,7 @@
     display: flex; align-items: center; justify-content: center; color: #888;
   }
   .task-actions button:hover { background: #e0e3e8; color: #333; }
-  .task-actions button.urgent-btn.active { background: #e74c3c; color: #fff; }
+  .task-actions button.urgent-btn.active { background: #b91c1c; color: #fff; }
   .task-actions button.important-btn.active { background: #27ae60; color: #fff; }
 
   .task-actions button.deferred-btn.active { background: #b45309; color: #fff; }
@@ -443,7 +448,7 @@
       font-size: 14px;
       line-height: 1.5;
     }
-    .task-text { padding-right: 60px; }
+    .task-text { padding-right: 64px; }
     .task-actions { display: none !important; }
     .task-actions-toggle { display: flex; }
     .drag-handle { display: none; }
@@ -522,11 +527,11 @@
         </select>
         <label>Статус</label>
         <select id="modal-status">
-          <option value="">В работе</option>
+          <option value="active">В работе</option>
           <option value="waiting">⏳ Ждём</option>
         </select>
-        <label>Ждём от</label>
-        <input type="text" id="modal-waiting-for" placeholder="напр. Миша">
+        <label for="modal-waiting-for">Кого ждём (необязательно)</label>
+        <input type="text" id="modal-waiting-for" placeholder="Например, Миша" oninput="if (this.value.trim()) document.getElementById('modal-status').value = 'waiting'">
         <label>Срок</label>
         <input type="date" id="modal-deadline">
       </div>
@@ -789,7 +794,7 @@ function emptySyncsColumnUpdates(savedClusters, savedTasks) {
   return updates;
 }
 
-function fbUpdateTask(id, updates) { db.ref('tasks/' + id).update(updates); }
+function fbUpdateTask(id, updates) { return db.ref('tasks/' + id).update(updates); }
 function fbAddTask(task) { db.ref('tasks/' + task.id).set(task); }
 function fbRemoveTask(id) { db.ref('tasks/' + id).remove(); }
 function fbUpdateCluster(id, updates) { db.ref('clusters/' + id).update(updates); }
@@ -802,7 +807,8 @@ function getClusterTaskCount(clusterId, options = {}) {
 
 function renderBoard() {
   const board = document.getElementById('board');
-  const focusedTask = document.activeElement?.closest('.task-focus')?.closest('.task');
+  const focusedButton = document.activeElement?.closest('.task-focus, .task-wait');
+  const focusedTask = focusedButton?.closest('.task');
   const todayButton = document.getElementById('btn-today');
   const day = dailyFocusDay();
   displayedFocusDay = day;
@@ -822,16 +828,16 @@ function renderBoard() {
   if (currentView === 'important') filtered = filtered.filter(t => t.priority === 'important');
   if (currentView === 'deferred') filtered = filtered.filter(t => t.priority === 'deferred');
   if (currentView === 'backlog') filtered = filtered.filter(t => !t.priority);
-  if (currentView === 'waiting') filtered = filtered.filter(t => t.status === 'waiting');
+  if (currentView === 'waiting') filtered = filtered.filter(isWaiting);
   if (currentView === 'week') {
-    filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent' || t.priority === 'important' || t.deadline || t.status === 'waiting');
+    filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent' || t.priority === 'important' || t.deadline || isWaiting(t));
   }
 
   const clusters = window.CLUSTERS || DEFAULT_CLUSTERS;
   clusters.forEach(cluster => {
     let clusterTasks = filtered.filter(t => t.cluster === cluster.id);
     if (currentView === 'today' && !clusterTasks.length) return;
-    const pWeight = { deferred: 0, urgent: 1, important: 2, '': 3 };
+    const pWeight = { urgent: 0, deferred: 1, important: 2, '': 3 };
     clusterTasks.sort((a, b) => {
       const pa = pWeight[a.priority] ?? 3;
       const pb = pWeight[b.priority] ?? 3;
@@ -942,7 +948,9 @@ function renderBoard() {
   });
   if (focusedTask) {
     const replacement = [...board.querySelectorAll('.task')].find(card => card.dataset.taskId === focusedTask.dataset.taskId);
-    (replacement?.querySelector('.task-focus') ?? todayButton).focus({ preventScroll: true });
+    const selector = focusedButton.matches('.task-wait') ? '.task-wait' : '.task-focus';
+    const viewButton = document.getElementById('btn-' + currentView) ?? todayButton;
+    (replacement?.querySelector(selector) ?? viewButton).focus({ preventScroll: true });
   }
 }
 
@@ -969,9 +977,10 @@ function createTaskElement(task, day) {
   div.draggable = true;
   div.dataset.taskId = task.id;
   const starred = isInDailyFocus(task, day);
+  const waiting = isWaiting(task);
 
   const meta = [];
-  if (task.waitingFor) meta.push(`<span class="badge waiting">⏳ ${escHtml(task.waitingFor)}</span>`);
+  if (waiting && task.waitingFor) meta.push(`<span class="badge waiting">${escHtml(task.waitingFor)}</span>`);
   if (task.deadline) meta.push(`<span class="badge deadline">📅 ${task.deadline}</span>`);
   if (taskHasNotes(task)) meta.push('<span class="note-indicator">📝</span>');
 
@@ -979,6 +988,7 @@ function createTaskElement(task, day) {
     <span class="drag-handle">⠿</span>
     <span class="task-text">${escHtml(task.text)}</span>
     <button type="button" class="task-focus" aria-pressed="${starred}" aria-label="В фокусе на сегодня" title="${starred ? 'Убрать из фокуса на сегодня' : 'В фокус на сегодня'}">${starred ? '★' : '☆'}</button>
+    <button type="button" class="task-wait" aria-pressed="${waiting}" aria-label="На паузе" title="${waiting ? 'Вернуть в работу' : 'Поставить на паузу'}"><span aria-hidden="true">⏳</span></button>
     <button class="task-actions-toggle" onclick="toggleActionsMobile(this)" title="Действия">⚙</button>
     <div class="task-actions">
       <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели">🟢</button>
@@ -1000,6 +1010,9 @@ function createTaskElement(task, day) {
   const focusButton = div.querySelector('.task-focus');
   focusButton.addEventListener('click', () => toggleDailyFocus(task.id));
   focusButton.addEventListener('dblclick', event => event.stopPropagation());
+  const waitButton = div.querySelector('.task-wait');
+  waitButton.addEventListener('click', () => toggleWaiting(task.id));
+  waitButton.addEventListener('dblclick', event => event.stopPropagation());
   div.addEventListener('dblclick', () => editTask(task.id));
   div.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', task.id); div.classList.add('dragging'); });
   div.addEventListener('dragend', () => div.classList.remove('dragging'));
@@ -1151,7 +1164,7 @@ function editTask(id) {
   document.getElementById('modal-text').value = task.text;
   document.getElementById('modal-notes').innerHTML = normalizeNotesHtml(task.notes);
   document.getElementById('modal-priority').value = task.priority;
-  document.getElementById('modal-status').value = task.status;
+  document.getElementById('modal-status').value = isWaiting(task) ? 'waiting' : 'active';
   document.getElementById('modal-waiting-for').value = task.waitingFor;
   document.getElementById('modal-deadline').value = task.deadline;
   document.getElementById('modal').classList.add('open');
@@ -1185,6 +1198,23 @@ function saveModal() {
     deadline: document.getElementById('modal-deadline').value,
   });
   closeModal();
+}
+
+function isWaiting(task) {
+  return task.status === 'waiting' || (!task.status && Boolean(task.waitingFor?.trim()));
+}
+
+async function toggleWaiting(id) {
+  const task = tasks.find(candidate => candidate.id === id);
+  if (!task || task.done) return;
+  const notice = document.getElementById('focus-notice');
+  notice.textContent = '';
+  try {
+    await fbUpdateTask(id, { status: isWaiting(task) ? 'active' : 'waiting' });
+  } catch (error) {
+    console.error('Could not update waiting status:', error);
+    notice.textContent = 'Не удалось изменить статус. Попробуй ещё раз.';
+  }
 }
 
 function dailyFocusDay(now = new Date()) {
