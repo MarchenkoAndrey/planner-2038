@@ -80,20 +80,14 @@
 
   .task.priority-deferred { border-left: 3px solid #d97706; background: #fff3e2; }
 
-  .task-text { display: block; padding-right: 64px; word-break: break-word; overflow-wrap: break-word; }
-  .task-focus, .task-wait {
-    position: absolute; top: 4px; right: 4px; width: 30px; height: 30px;
-    padding: 0; border: 1px solid transparent; border-radius: 6px;
-    background: transparent; color: #555f70; font-size: 22px; line-height: 1;
-    cursor: pointer;
+  .task-heading { display: flex; align-items: flex-start; gap: 4px; }
+  .task-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .task-mark {
+    flex: 0 0 auto; min-width: 22px; padding: 0 3px; border-radius: 4px;
+    text-align: center; font-size: 14px; line-height: 20px;
   }
-  .task-focus:hover { background: #fef3c7; }
-  .task-focus[aria-pressed="true"] { background: #fde68a; border-color: #eab308; color: #78350f; }
-  .task-wait { right: 36px; font-size: 16px; }
-  .task-wait[aria-pressed="false"] span { filter: grayscale(1); opacity: .7; }
-  .task-wait:hover { background: #e0e7ff; }
-  .task-wait[aria-pressed="true"] { background: #dbeafe; border-color: #3b82f6; }
-  .task-focus:focus-visible, .task-wait:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  .task-mark-focus { background: #fde68a; color: #78350f; }
+  .task-mark-wait { background: #dbeafe; color: #1e40af; }
   .focus-notice { margin: 0 0 10px; color: #78350f; font-size: 13px; }
   .focus-notice:empty { display: none; }
 
@@ -104,52 +98,41 @@
   }
   .task:hover .drag-handle { color: #999; }
 
-  .task .task-actions {
-    position: absolute; top: 6px; right: 70px; display: none; gap: 2px;
+  .task-actions { display: none; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  @media (min-width: 769px) and (hover: hover) {
+    .task:hover .task-actions, .task:focus-visible .task-actions,
+    .task:has(.task-actions :focus-visible) .task-actions { display: flex; }
   }
-  .task:hover .task-actions { display: flex; }
 
   /* Mobile action toggle */
   .task-actions-toggle {
     display: none;
-    position: absolute; top: 6px; right: 70px;
-    width: 24px; height: 24px; border: none; background: transparent;
+    flex: 0 0 24px; height: 24px; border: none; background: transparent;
     cursor: pointer; border-radius: 4px; font-size: 14px;
     align-items: center; justify-content: center; color: #aaa;
   }
   .task-actions-toggle:hover { background: #e0e3e8; color: #555; }
   .task-actions-toggle.open { background: #e0e3e8; color: #333; }
 
-  .task-actions-mobile {
-    display: none;
-    gap: 4px;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid #eee;
-  }
-  .task-actions-mobile.show { display: flex; flex-wrap: wrap; }
-  .task-actions-mobile button {
-    flex: 1 1 40%; padding: 8px 4px; border: 1px solid #e0e3e8; background: #fafbfc;
-    border-radius: 6px; font-size: 12px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; gap: 4px;
-    color: #555; white-space: nowrap;
-  }
-  .task-actions-mobile button:hover { background: #f0f2f5; }
-  .task-actions-mobile button.important-btn.active { background: #27ae60; color: #fff; border-color: #27ae60; }
-  .task-actions-mobile button.urgent-btn.active { background: #b91c1c; color: #fff; border-color: #b91c1c; }
-  .task-actions-mobile button.deferred-btn.active { background: #b45309; color: #fff; border-color: #b45309; }
-  .task-actions-mobile button.done-btn.active { background: #999; color: #fff; border-color: #999; }
-
   .task-actions button {
-    width: 22px; height: 22px; border: none; background: transparent;
+    min-width: 24px; min-height: 24px; padding: 2px 4px; border: none; background: transparent;
     cursor: pointer; border-radius: 4px; font-size: 12px;
-    display: flex; align-items: center; justify-content: center; color: #888;
+    display: flex; align-items: center; justify-content: center; gap: 4px; color: #555;
   }
+  .task-action-label { display: none; }
   .task-actions button:hover { background: #e0e3e8; color: #333; }
   .task-actions button.urgent-btn.active { background: #b91c1c; color: #fff; }
   .task-actions button.important-btn.active { background: #27ae60; color: #fff; }
-
   .task-actions button.deferred-btn.active { background: #b45309; color: #fff; }
+  .task-actions button.task-focus[aria-pressed="true"] { background: #fde68a; color: #78350f; }
+  .task-actions button.task-wait[aria-pressed="true"] { background: #dbeafe; color: #1e40af; }
+
+  @media (max-width: 768px), (hover: none) {
+    .task-actions-toggle { display: flex; }
+    .task-actions.show { display: flex; }
+    .task-actions button { flex: 1 1 40%; padding: 8px 4px; background: #fafbfc; }
+    .task-action-label { display: inline; }
+  }
 
   .task-meta { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; margin-left: 0px; align-items: center; }
 
@@ -444,13 +427,10 @@
     .cluster-header { padding: 10px 12px; font-size: 13px; }
     .task-list { padding: 6px; }
     .task {
-      padding: 12px 36px 10px 14px;
+      padding: 12px 12px 10px 14px;
       font-size: 14px;
       line-height: 1.5;
     }
-    .task-text { padding-right: 64px; }
-    .task-actions { display: none !important; }
-    .task-actions-toggle { display: flex; }
     .drag-handle { display: none; }
 
     .done-item { padding: 10px 12px; }
@@ -950,7 +930,11 @@ function renderBoard() {
     const replacement = [...board.querySelectorAll('.task')].find(card => card.dataset.taskId === focusedTask.dataset.taskId);
     const selector = focusedButton.matches('.task-wait') ? '.task-wait' : '.task-focus';
     const viewButton = document.getElementById('btn-' + currentView) ?? todayButton;
-    (replacement?.querySelector(selector) ?? viewButton).focus({ preventScroll: true });
+    if (replacement && focusedButton.closest('.task-actions.show')) {
+      toggleActionsMobile(replacement.querySelector('.task-actions-toggle'));
+    }
+    const action = replacement?.querySelector(selector);
+    (action?.getClientRects().length ? action : (replacement ?? viewButton)).focus({ preventScroll: true });
   }
 }
 
@@ -974,10 +958,13 @@ function createTaskElement(task, day) {
   else if (task.priority === 'important') cls += ' priority-important';
   else if (task.priority === 'deferred') cls += ' priority-deferred';
   div.className = cls;
+  div.tabIndex = 0;
   div.draggable = true;
   div.dataset.taskId = task.id;
   const starred = isInDailyFocus(task, day);
   const waiting = isWaiting(task);
+  const focusLabel = starred ? 'Убрать из фокуса на сегодня' : 'В фокус на сегодня';
+  const waitLabel = waiting ? 'Вернуть в работу' : 'Поставить на паузу';
 
   const meta = [];
   if (waiting && task.waitingFor) meta.push(`<span class="badge waiting">${escHtml(task.waitingFor)}</span>`);
@@ -986,47 +973,40 @@ function createTaskElement(task, day) {
 
   div.innerHTML = `
     <span class="drag-handle">⠿</span>
-    <span class="task-text">${escHtml(task.text)}</span>
-    <button type="button" class="task-focus" aria-pressed="${starred}" aria-label="В фокусе на сегодня" title="${starred ? 'Убрать из фокуса на сегодня' : 'В фокус на сегодня'}">${starred ? '★' : '☆'}</button>
-    <button type="button" class="task-wait" aria-pressed="${waiting}" aria-label="На паузе" title="${waiting ? 'Вернуть в работу' : 'Поставить на паузу'}"><span aria-hidden="true">⏳</span></button>
-    <button class="task-actions-toggle" onclick="toggleActionsMobile(this)" title="Действия">⚙</button>
-    <div class="task-actions">
-      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели">🟢</button>
-      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="К цели и срочно">🟠</button>
-      <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочная обязаловка">🔴</button>
-      <button onclick="editTask('${task.id}')" title="Редактировать">✏️</button>
-      <button onclick="toggleDone('${task.id}')" title="Завершить">✅</button>
-    </div>
-    <div class="task-actions-mobile${task.done ? ' show' : ''}" data-task-actions="${task.id}">
-      <button class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important');renderBoard();">🟢 К цели</button>
-      <button class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred');renderBoard();">🟠 К цели и срочно</button>
-      <button class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent');renderBoard();">🔴 Срочная обязаловка</button>
-      <button onclick="editTask('${task.id}')">✏️ Изменить</button>
-      <button class="done-btn${task.done ? ' active' : ''}" onclick="toggleDone('${task.id}');renderBoard();">${task.done ? '↩ Вернуть' : '✅ Готово'}</button>
+    <div class="task-heading">
+      <span class="task-text">${escHtml(task.text)}</span>
+      ${starred ? '<span class="task-mark task-mark-focus" role="img" aria-label="В фокусе на сегодня" title="В фокусе на сегодня">★</span>' : ''}
+      ${waiting ? '<span class="task-mark task-mark-wait" role="img" aria-label="На паузе" title="На паузе">⏳</span>' : ''}
+      <button type="button" class="task-actions-toggle" onclick="toggleActionsMobile(this)" aria-expanded="false" aria-label="Действия" title="Действия">⚙</button>
     </div>
     ${meta.length ? '<div class="task-meta">' + meta.join('') + '</div>' : ''}
+    <div class="task-actions">
+      <button type="button" class="task-focus" aria-pressed="${starred}" aria-label="В фокусе на сегодня" title="${focusLabel}"><span aria-hidden="true">${starred ? '★' : '☆'}</span><span class="task-action-label">${focusLabel}</span></button>
+      <button type="button" class="task-wait" aria-pressed="${waiting}" aria-label="На паузе" title="${waitLabel}"><span aria-hidden="true">⏳</span><span class="task-action-label">${waitLabel}</span></button>
+      <button type="button" class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели" aria-label="К цели">🟢 <span class="task-action-label">К цели</span></button>
+      <button type="button" class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="К цели и срочно" aria-label="К цели и срочно">🟠 <span class="task-action-label">К цели и срочно</span></button>
+      <button type="button" class="urgent-btn${task.priority === 'urgent' ? ' active' : ''}" onclick="togglePriority('${task.id}','urgent')" title="Срочная обязаловка" aria-label="Срочная обязаловка">🔴 <span class="task-action-label">Срочная обязаловка</span></button>
+      <button type="button" onclick="editTask('${task.id}')" title="Редактировать" aria-label="Редактировать">✏️ <span class="task-action-label">Изменить</span></button>
+      <button type="button" onclick="toggleDone('${task.id}')" title="Завершить" aria-label="Завершить">✅ <span class="task-action-label">Готово</span></button>
+    </div>
   `;
 
-  const focusButton = div.querySelector('.task-focus');
-  focusButton.addEventListener('click', () => toggleDailyFocus(task.id));
-  focusButton.addEventListener('dblclick', event => event.stopPropagation());
-  const waitButton = div.querySelector('.task-wait');
-  waitButton.addEventListener('click', () => toggleWaiting(task.id));
-  waitButton.addEventListener('dblclick', event => event.stopPropagation());
-  div.addEventListener('dblclick', () => editTask(task.id));
+  div.querySelector('.task-focus').addEventListener('click', () => toggleDailyFocus(task.id));
+  div.querySelector('.task-wait').addEventListener('click', () => toggleWaiting(task.id));
+  div.addEventListener('dblclick', event => {
+    if (!event.target.closest('button')) editTask(task.id);
+  });
   div.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', task.id); div.classList.add('dragging'); });
   div.addEventListener('dragend', () => div.classList.remove('dragging'));
   return div;
 }
 
 function toggleActionsMobile(btn) {
-  const task = btn.closest('.task');
-  const actionsPanel = task.querySelector('.task-actions-mobile');
-  if (actionsPanel) {
-    actionsPanel.classList.toggle('show');
-    btn.classList.toggle('open');
-    btn.textContent = actionsPanel.classList.contains('show') ? '✕' : '⚙';
-  }
+  const actionsPanel = btn.closest('.task').querySelector('.task-actions');
+  const open = actionsPanel.classList.toggle('show');
+  btn.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? '✕' : '⚙';
 }
 
 const DONE_ARCHIVE_AGE = 7 * 24 * 60 * 60 * 1000;
