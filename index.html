@@ -86,10 +86,9 @@
     flex: 0 0 auto; min-width: 22px; padding: 0 3px; border-radius: 4px;
     text-align: center; font-size: 14px; line-height: 20px;
   }
-  .task-mark-focus { background: #fde68a; color: #78350f; }
   .task-mark-wait { background: #dbeafe; color: #1e40af; }
-  .focus-notice { margin: 0 0 10px; color: #78350f; font-size: 13px; }
-  .focus-notice:empty { display: none; }
+  .task-notice { margin: 0 0 10px; color: #78350f; font-size: 13px; }
+  .task-notice:empty { display: none; }
 
   .drag-handle {
     position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
@@ -122,7 +121,6 @@
   .task-actions button.urgent-btn.active { background: #b91c1c; color: #fff; }
   .task-actions button.important-btn.active { background: #27ae60; color: #fff; }
   .task-actions button.deferred-btn.active { background: #b45309; color: #fff; }
-  .task-actions button.task-focus[aria-pressed="true"] { background: #fde68a; color: #78350f; }
   .task-actions button.task-wait[aria-pressed="true"] { background: #dbeafe; color: #1e40af; }
 
   @media (max-width: 768px), (hover: none) {
@@ -135,7 +133,7 @@
 
   .badge { font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 500; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
   .badge.urgent { background: #fde8e8; color: #c0392b; }
-  .badge.waiting { background: #fef9e7; color: #b7950b; }
+  .badge.owner { background: #edf0f4; color: #445065; }
   .badge.deadline { background: #e8f4fd; color: #2980b9; }
 
   .note-indicator {
@@ -449,9 +447,7 @@
 
 <div class="controls">
   <button id="btn-all" class="active" onclick="showView('all')">Все</button>
-  <button id="btn-today" onclick="showView('today')">★ Сегодня · 0/3</button>
-  <button id="btn-week" onclick="showView('week')">Эта неделя</button>
-  <button id="btn-deferred" onclick="showView('deferred')" title="Двигает к цели, а отсрочка на день-два создаст проблему">🟠 К цели и срочно</button>
+  <button id="btn-week" onclick="showView('week')" title="К цели и срочно">🟠 Эта неделя</button>
   <button id="btn-urgent" onclick="showView('urgent')" title="Отсрочка на день-два создаст проблему, связи с текущей целью нет">🔴 Срочная обязаловка</button>
   <button id="btn-important" onclick="showView('important')" title="Двигает к цели, можно запланировать">🟢 К цели</button>
   <button id="btn-backlog" onclick="showView('backlog')" title="Нет связи с текущей целью и близкого риска">⬜ Бэклог</button>
@@ -461,7 +457,7 @@
   <button onclick="signOutPlanner()">Выйти</button>
 </div>
 
-<div id="focus-notice" class="focus-notice" role="status"></div>
+<div id="task-notice" class="task-notice" role="status"></div>
 <div id="loading" style="text-align:center;padding:40px;color:#999;">
   <div>Загрузка…</div>
   <div id="load-status" style="margin-top:12px;font-size:12px;color:#ccc;"></div>
@@ -507,8 +503,8 @@
           <option value="active">В работе</option>
           <option value="waiting">⏳ Ждём</option>
         </select>
-        <label for="modal-waiting-for">Кого ждём (необязательно)</label>
-        <input type="text" id="modal-waiting-for" placeholder="Например, Миша" oninput="if (this.value.trim()) document.getElementById('modal-status').value = 'waiting'">
+        <label for="modal-owner">Чья задача</label>
+        <input type="text" id="modal-owner" placeholder="Фамилия">
         <label>Срок</label>
         <input type="date" id="modal-deadline">
       </div>
@@ -632,14 +628,16 @@ const DEFAULT_CLUSTERS = [
 // Загружено из Контекст/ppo-tasks-2026-04-11.json
 let tasks = [];
 let currentView = 'all';
-const DAILY_FOCUS_LIMIT = 3;
-let displayedFocusDay = '';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000;
+let newMarkExpiry;
+let newMarkTimer;
 let editingTaskId = null;
 let doneCollapsed = true; // по умолчанию свёрнуто
 let editingClusterId = null;
 let selectedColor = '';
 
-function uid() { return 't' + Date.now() + Math.random().toString(36).slice(2, 7); }
+function uid(createdAt) { return 't' + createdAt + Math.random().toString(36).slice(2, 7); }
 function escHtml(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 function normalizeNotesHtml(html) {
   const raw = typeof html === 'string' ? html : '';
@@ -784,36 +782,24 @@ function getClusterTaskCount(clusterId, options = {}) {
 
 function renderBoard() {
   const board = document.getElementById('board');
-  const focusedButton = document.activeElement?.closest('.task-focus, .task-wait');
+  const focusedButton = document.activeElement?.closest('.task-wait');
   const focusedTask = focusedButton?.closest('.task');
-  const todayButton = document.getElementById('btn-today');
-  const day = dailyFocusDay();
-  displayedFocusDay = day;
-  const dailyFocusCount = tasks.filter(task => isInDailyFocus(task, day)).length;
-  todayButton.textContent = `★ Сегодня · ${dailyFocusCount}/${DAILY_FOCUS_LIMIT}`;
+  const weekStart = moscowWeekStart(Date.now());
   board.innerHTML = '';
   if (currentView === 'done') { board.style.display = 'none'; } else { board.style.display = ''; }
 
   let filtered = tasks.filter(t => !t.done);
-  if (currentView === 'today') {
-    filtered = filtered.filter(task => isInDailyFocus(task, day));
-    if (!filtered.length) {
-      board.innerHTML = '<div class="empty-hint">Открой «Все» и отметь звёздами до трёх задач на сегодня.</div>';
-    }
-  }
   if (currentView === 'urgent') filtered = filtered.filter(t => t.priority === 'urgent');
   if (currentView === 'important') filtered = filtered.filter(t => t.priority === 'important');
-  if (currentView === 'deferred') filtered = filtered.filter(t => t.priority === 'deferred');
   if (currentView === 'backlog') filtered = filtered.filter(t => !t.priority);
   if (currentView === 'waiting') filtered = filtered.filter(isWaiting);
   if (currentView === 'week') {
-    filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent' || t.priority === 'important' || t.deadline || isWaiting(t));
+    filtered = filtered.filter(t => t.priority === 'deferred');
   }
 
   const clusters = window.CLUSTERS || DEFAULT_CLUSTERS;
   clusters.forEach(cluster => {
     let clusterTasks = filtered.filter(t => t.cluster === cluster.id);
-    if (currentView === 'today' && !clusterTasks.length) return;
     const pWeight = { urgent: 0, deferred: 1, important: 2, '': 3 };
     clusterTasks.sort((a, b) => {
       const pa = pWeight[a.priority] ?? 3;
@@ -921,18 +907,19 @@ function renderBoard() {
       db.ref().update(updates);
     });
 
-    clusterTasks.forEach(task => { listEl.appendChild(createTaskElement(task, day)); });
+    clusterTasks.forEach(task => { listEl.appendChild(createTaskElement(task, weekStart)); });
   });
   if (focusedTask) {
     const replacement = [...board.querySelectorAll('.task')].find(card => card.dataset.taskId === focusedTask.dataset.taskId);
-    const selector = focusedButton.matches('.task-wait') ? '.task-wait' : '.task-focus';
-    const viewButton = document.getElementById('btn-' + currentView) ?? todayButton;
+    const viewButton = document.getElementById('btn-' + currentView) ?? document.getElementById('btn-all');
     if (replacement && focusedButton.closest('.task-actions.show')) {
       toggleActionsMobile(replacement.querySelector('.task-actions-toggle'));
     }
-    const action = replacement?.querySelector(selector);
+    const action = replacement?.querySelector('.task-wait');
     (action?.getClientRects().length ? action : (replacement ?? viewButton)).focus({ preventScroll: true });
   }
+  newMarkExpiry = weekStart + 7 * DAY_MS;
+  refreshNewMarks();
 }
 
 function getDragAfterElement(container, y) {
@@ -948,7 +935,7 @@ function getDragAfterElement(container, y) {
   }, { offset: Number.NEGATIVE_INFINITY }).element;
 }
 
-function createTaskElement(task, day) {
+function createTaskElement(task, weekStart) {
   const div = document.createElement('div');
   let cls = 'task';
   if (task.priority === 'urgent') cls += ' priority-urgent';
@@ -958,13 +945,11 @@ function createTaskElement(task, day) {
   div.tabIndex = 0;
   div.draggable = true;
   div.dataset.taskId = task.id;
-  const starred = isInDailyFocus(task, day);
   const waiting = isWaiting(task);
-  const focusLabel = starred ? 'Убрать из фокуса на сегодня' : 'В фокус на сегодня';
   const waitLabel = waiting ? 'Вернуть в работу' : 'Поставить на паузу';
 
   const meta = [];
-  if (waiting && task.waitingFor) meta.push(`<span class="badge waiting">${escHtml(task.waitingFor)}</span>`);
+  if (task.waitingFor?.trim()) meta.push(`<span class="badge owner" title="Чья задача">${escHtml(task.waitingFor)}</span>`);
   if (task.deadline) meta.push(`<span class="badge deadline">📅 ${task.deadline}</span>`);
   if (taskHasNotes(task)) meta.push('<span class="note-indicator">📝</span>');
 
@@ -972,13 +957,12 @@ function createTaskElement(task, day) {
     <span class="drag-handle">⠿</span>
     <div class="task-heading">
       <span class="task-text">${escHtml(task.text)}</span>
-      ${starred ? '<span class="task-mark task-mark-focus" role="img" aria-label="В фокусе на сегодня" title="В фокусе на сегодня">★</span>' : ''}
+      ${isNewThisWeek(task, weekStart) ? '<span class="task-mark task-mark-new" role="img" aria-label="Создана на этой неделе" title="Создана на этой неделе по Москве">🆕</span>' : ''}
       ${waiting ? '<span class="task-mark task-mark-wait" role="img" aria-label="На паузе" title="На паузе">⏳</span>' : ''}
       <button type="button" class="task-actions-toggle" onclick="toggleActionsMobile(this)" aria-expanded="false" aria-label="Действия" title="Действия">⚙</button>
     </div>
     ${meta.length ? '<div class="task-meta">' + meta.join('') + '</div>' : ''}
     <div class="task-actions">
-      <button type="button" class="task-focus" aria-pressed="${starred}" aria-label="В фокусе на сегодня" title="${focusLabel}">${starred ? '★' : '☆'}</button>
       <button type="button" class="task-wait" aria-pressed="${waiting}" aria-label="На паузе" title="${waitLabel}">⏳</button>
       <button type="button" class="important-btn${task.priority === 'important' ? ' active' : ''}" onclick="togglePriority('${task.id}','important')" title="К цели" aria-label="К цели">🟢</button>
       <button type="button" class="deferred-btn${task.priority === 'deferred' ? ' active' : ''}" onclick="togglePriority('${task.id}','deferred')" title="К цели и срочно" aria-label="К цели и срочно">🟠</button>
@@ -987,7 +971,6 @@ function createTaskElement(task, day) {
     </div>
   `;
 
-  div.querySelector('.task-focus').addEventListener('click', () => toggleDailyFocus(task.id));
   div.querySelector('.task-wait').addEventListener('click', () => toggleWaiting(task.id));
   div.addEventListener('dblclick', event => {
     if (!event.target.closest('button')) editTask(task.id);
@@ -1112,7 +1095,7 @@ function toggleDoneCollapse() {
 
 function showView(view) {
   currentView = view;
-  document.getElementById('focus-notice').textContent = '';
+  document.getElementById('task-notice').textContent = '';
   document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
   const btn = document.getElementById('btn-' + view);
   if (btn) btn.classList.add('active');
@@ -1122,8 +1105,9 @@ function showView(view) {
 function handleAddKey(e, input) {
   if (e.key === 'Enter' && input.value.trim()) {
     const clusterId = input.dataset.clusterInput;
+    const createdAt = Date.now();
     const task = {
-      id: uid(), cluster: clusterId, text: input.value.trim(),
+      id: uid(createdAt), createdAt, cluster: clusterId, text: input.value.trim(),
       notes: '', status: '', waitingFor: '', priority: '', deadline: '',
       order: tasks.filter(t => t.cluster === clusterId && !t.done).length,
       done: false, doneAt: ''
@@ -1141,7 +1125,7 @@ function editTask(id) {
   document.getElementById('modal-notes').innerHTML = normalizeNotesHtml(task.notes);
   document.getElementById('modal-priority').value = task.priority;
   document.getElementById('modal-status').value = isWaiting(task) ? 'waiting' : 'active';
-  document.getElementById('modal-waiting-for').value = task.waitingFor;
+  document.getElementById('modal-owner').value = task.waitingFor;
   document.getElementById('modal-deadline').value = task.deadline;
   document.getElementById('modal').classList.add('open');
 }
@@ -1170,20 +1154,20 @@ function saveModal() {
     notes: normalizeNotesHtml(document.getElementById('modal-notes').innerHTML),
     priority: document.getElementById('modal-priority').value,
     status: document.getElementById('modal-status').value,
-    waitingFor: document.getElementById('modal-waiting-for').value.trim(),
+    waitingFor: document.getElementById('modal-owner').value.trim(),
     deadline: document.getElementById('modal-deadline').value,
   });
   closeModal();
 }
 
 function isWaiting(task) {
-  return task.status === 'waiting' || (!task.status && Boolean(task.waitingFor?.trim()));
+  return task.status === 'waiting';
 }
 
 async function toggleWaiting(id) {
   const task = tasks.find(candidate => candidate.id === id);
   if (!task || task.done) return;
-  const notice = document.getElementById('focus-notice');
+  const notice = document.getElementById('task-notice');
   notice.textContent = '';
   try {
     await fbUpdateTask(id, { status: isWaiting(task) ? 'active' : 'waiting' });
@@ -1193,55 +1177,36 @@ async function toggleWaiting(id) {
   }
 }
 
-function dailyFocusDay(now = new Date()) {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+function moscowWeekStart(now) {
+  const moscowDate = new Date(now + MOSCOW_OFFSET_MS);
+  const daysSinceMonday = (moscowDate.getUTCDay() + 6) % 7;
+  const midnight = moscowDate.setUTCHours(0, 0, 0, 0);
+  return midnight - daysSinceMonday * DAY_MS - MOSCOW_OFFSET_MS;
 }
 
-function isInDailyFocus(task, day) {
-  return !task.done && task.dailyFocusDate === day;
+function isNewThisWeek(task, weekStart) {
+  // Older cards created in the planner have a timestamp in their generated ID.
+  const legacyTimestamp = /^t(\d{13})[a-z0-9]{0,5}$/.exec(task.id)?.[1];
+  const createdAt = task.createdAt ?? Number(legacyTimestamp);
+  return createdAt >= weekStart && createdAt < weekStart + 7 * DAY_MS;
 }
 
-async function toggleDailyFocus(id) {
-  const task = tasks.find(candidate => candidate.id === id);
-  if (!task || task.done) return;
-  const notice = document.getElementById('focus-notice');
-  const day = dailyFocusDay();
-  if (day !== displayedFocusDay) {
-    notice.textContent = '';
-    renderBoard();
+function refreshNewMarks() {
+  clearTimeout(newMarkTimer);
+  if (!newMarkExpiry) return;
+  const remaining = newMarkExpiry - Date.now();
+  if (remaining > 0) {
+    newMarkTimer = setTimeout(refreshNewMarks, remaining);
     return;
   }
-  const select = !isInDailyFocus(task, day);
-  notice.textContent = '';
-  let atLimit = false;
-  try {
-    // Check and update the selection atomically across tabs and devices.
-    await db.ref('tasks').transaction(savedTasks => {
-      atLimit = false;
-      const savedTask = savedTasks?.[id];
-      if (!savedTask || savedTask.done || dailyFocusDay() !== day) return;
-      if (isInDailyFocus(savedTask, day) === select) return;
-      if (select && Object.values(savedTasks).filter(candidate => isInDailyFocus(candidate, day)).length >= DAILY_FOCUS_LIMIT) {
-        atLimit = true;
-        return;
-      }
-      if (select) savedTask.dailyFocusDate = day;
-      else delete savedTask.dailyFocusDate;
-      return savedTasks;
-    }, undefined, false);
-    if (atLimit) notice.textContent = 'На сегодня уже выбраны три задачи. Сними одну звезду, чтобы отметить другую задачу.';
-  } catch (error) {
-    console.error('Could not update daily focus:', error);
-    notice.textContent = 'Не удалось сохранить звезду. Попробуй ещё раз.';
-  }
+  document.querySelectorAll('.task-mark-new').forEach(mark => mark.remove());
+  newMarkExpiry = undefined;
 }
 
 function toggleDone(id) {
   const task = tasks.find(t => t.id === id);
   if (!task) return;
-  fbUpdateTask(id, task.done ? { done: false, doneAt: '' } : { done: true, doneAt: new Date().toISOString(), dailyFocusDate: null });
+  fbUpdateTask(id, task.done ? { done: false, doneAt: '' } : { done: true, doneAt: new Date().toISOString() });
 }
 
 function togglePriority(id, type) {
@@ -1411,12 +1376,9 @@ auth.onAuthStateChanged(user => {
   initFirebase();
 });
 
-setInterval(() => {
-  if (displayedFocusDay && dailyFocusDay() !== displayedFocusDay) {
-    document.getElementById('focus-notice').textContent = '';
-    renderBoard();
-  }
-}, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshNewMarks();
+});
 </script>
 </body>
 </html>
