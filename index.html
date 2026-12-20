@@ -630,6 +630,19 @@ const DEFAULT_CLUSTERS = [
 let tasks = [];
 let savedTaskOwners = [];
 const TASK_OWNERS_STORAGE = 'planner-task-owners';
+const NON_SURNAME_OWNER_LABELS = new Set([
+  'александр', 'алексей', 'альбина', 'анастасия', 'андрей', 'анна', 'антон',
+  'артём', 'артем', 'борис', 'вадим', 'валерий', 'василий', 'вера', 'вика',
+  'виктор', 'виктория', 'владимир', 'вова', 'галя', 'галина', 'даша', 'дарья',
+  'денис', 'дима', 'дмитрий', 'евгений', 'евгения', 'екатерина', 'елена',
+  'женя', 'игорь', 'илья', 'ирина', 'ира', 'иван', 'катя', 'кирилл', 'коля',
+  'константин', 'костя', 'ксения', 'ксюша', 'лена', 'любовь', 'люба', 'люда',
+  'людмила', 'максим', 'марина', 'мария', 'маша', 'михаил', 'миша', 'наталья',
+  'наталия', 'наташа', 'никита', 'николай', 'оксана', 'олег', 'ольга', 'оля',
+  'оку', 'павел', 'паша', 'пётр', 'петр', 'саша', 'света', 'светлана',
+  'сергей', 'серёжа', 'сережа', 'слава', 'соня', 'софия', 'софья', 'таня',
+  'татьяна', 'тимур', 'юлия', 'юля', 'юрий', 'юра', 'яна',
+]);
 let currentView = 'all';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -1162,6 +1175,12 @@ function taskOwnerKey(name) {
   return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
 }
 
+function isTaskOwnerSurname(value) {
+  if (typeof value !== 'string') return false;
+  const name = taskOwnerKey(value);
+  return /^\p{L}+(?:[-‑]\p{L}+)*$/u.test(name) && !NON_SURNAME_OWNER_LABELS.has(name);
+}
+
 function localTaskOwners() {
   try {
     const owners = JSON.parse(localStorage.getItem(TASK_OWNERS_STORAGE) || '[]');
@@ -1174,7 +1193,7 @@ function localTaskOwners() {
 function taskOwnerNames() {
   const names = new Map();
   for (const value of [...savedTaskOwners, ...localTaskOwners(), ...tasks.map(task => task.waitingFor)]) {
-    if (typeof value !== 'string' || !value.trim()) continue;
+    if (!isTaskOwnerSurname(value)) continue;
     const name = value.trim();
     const key = taskOwnerKey(name);
     if (!names.has(key)) names.set(key, name);
@@ -1192,8 +1211,9 @@ function renderTaskOwnerOptions() {
 }
 
 async function rememberTaskOwner(name) {
+  if (!isTaskOwnerSurname(name)) return;
   const key = taskOwnerKey(name);
-  if (!key || savedTaskOwners.some(value => typeof value === 'string' && taskOwnerKey(value) === key)) return;
+  if (savedTaskOwners.some(value => typeof value === 'string' && taskOwnerKey(value) === key)) return;
   try {
     await db.ref('taskOwners').push(name);
   } catch (error) {
