@@ -463,6 +463,7 @@
   <button id="btn-backlog" onclick="showView('backlog')" title="Нет связи с текущей целью и близкого риска">⬜ Бэклог</button>
   <button id="btn-waiting" onclick="showView('waiting')">⏳ Ждём</button>
   <button onclick="exportData()">💾 Экспорт JSON</button>
+  <button id="btn-download-archive" onclick="downloadArchive()" disabled>Скачать архив</button>
   <button onclick="backupFullHtml()">📦 Полный бэкап (HTML)</button>
   <button onclick="signOutPlanner()">Выйти</button>
 </div>
@@ -739,6 +740,7 @@ function initFirebase() {
       if (!('notes' in t)) t.notes = '';
       if (!('done' in t)) t.done = false;
     });
+    document.getElementById('btn-download-archive').disabled = false;
     renderTaskOwnerOptions();
     if (!fbReady) { fbReady = true; finishLoad(); }
     renderBoard();
@@ -747,6 +749,7 @@ function initFirebase() {
     console.error('Firebase tasks error:', err);
     setStatus('Ошибка задач: ' + (err.message || err.code), true);
     tasks = [];
+    document.getElementById('btn-download-archive').disabled = true;
     if (!fbReady) { fbReady = true; finishLoad(); }
     renderBoard(); renderDone();
   });
@@ -1046,60 +1049,50 @@ function toggleActionsMobile(btn) {
 const DONE_ARCHIVE_AGE = 7 * 24 * 60 * 60 * 1000;
 let doneArchiveTimer;
 
+function getCompletedTasks(now, archived) {
+  const cutoff = now - DONE_ARCHIVE_AGE;
+  return tasks.filter(task => task.done).map(task => {
+    const date = Date.parse(task.doneAt);
+    return { task, completedAt: Number.isFinite(date) ? date : -Infinity };
+  }).filter(({ completedAt }) => (completedAt <= cutoff) === archived)
+    .sort((a, b) => b.completedAt - a.completedAt);
+}
+
 function renderDone() {
   const doneList = document.getElementById('done-list');
   const doneCount = document.getElementById('done-count');
-  const doneTasks = tasks.filter(task => task.done).map(task => {
-    const completedAt = Date.parse(task.doneAt);
-    return { task, completedAt: Number.isFinite(completedAt) ? completedAt : -Infinity };
-  });
-  doneCount.textContent = doneTasks.length ? `(${doneTasks.length})` : '';
+  const now = Date.now();
+  const recent = getCompletedTasks(now, false);
+  doneCount.textContent = recent.length ? `(${recent.length})` : '';
   clearTimeout(doneArchiveTimer);
 
-  if (doneTasks.length === 0) {
-    doneList.innerHTML = '<div class="empty-hint">Пока нет завершённых</div>';
+  if (!recent.length) {
+    doneList.innerHTML = '<div class="empty-hint">Нет задач, завершённых за последние 7 дней</div>';
     return;
   }
 
-  doneTasks.sort((a, b) => b.completedAt - a.completedAt);
-  const now = Date.now();
-  const archiveCutoff = now - DONE_ARCHIVE_AGE;
-  const recent = doneTasks.filter(entry => entry.completedAt > archiveCutoff);
-  const archive = doneTasks.filter(entry => entry.completedAt <= archiveCutoff);
-
-  const groups = [
-    { id: 'done-recent', title: 'Недавние завершённые', entries: recent, openByDefault: true },
-    { id: 'done-archive', title: 'Архив', entries: archive, openByDefault: false },
-  ];
-  doneList.innerHTML = groups.filter(group => group.entries.length).map(group => {
-    const isOpen = document.getElementById(group.id)?.open ?? group.openByDefault;
-    const items = group.entries.map(({ task, completedAt }) => {
-      const cluster = getClusterInfo(task.cluster);
-      const date = Number.isFinite(completedAt) ? formatDate(task.doneAt) : 'Без даты';
-      return `<div class="done-item">
-        <span class="done-cluster" style="background:${cluster.color}22;color:${cluster.color}">${escHtml(cluster.name)}</span>
-        <span class="done-text done">${escHtml(task.text)}</span>
-        <span class="done-date">${date}</span>
-        <button class="done-undo" onclick="toggleDone('${task.id}')" title="Вернуть">↩</button>
-      </div>`;
-    }).join('');
-
-    return `<details class="done-group" id="${group.id}"${isOpen ? ' open' : ''}>
-      <summary class="done-group-header">
-        <span class="done-group-arrow" aria-hidden="true">▼</span>
-        <span>${group.title}</span>
-        <span class="done-group-count">${group.entries.length}</span>
-      </summary>
-      <div class="done-group-items">${items}</div>
-    </details>`;
+  const isOpen = document.getElementById('done-recent')?.open ?? true;
+  const items = recent.map(({ task }) => {
+    const cluster = getClusterInfo(task.cluster);
+    return `<div class="done-item">
+      <span class="done-cluster" style="background:${cluster.color}22;color:${cluster.color}">${escHtml(cluster.name)}</span>
+      <span class="done-text done">${escHtml(task.text)}</span>
+      <span class="done-date">${formatDate(task.doneAt)}</span>
+      <button class="done-undo" onclick="toggleDone('${task.id}')" title="Вернуть">↩</button>
+    </div>`;
   }).join('');
-  enhanceDoneItemsWithNotes(doneTasks.map(entry => entry.task));
+  doneList.innerHTML = `<details class="done-group" id="done-recent"${isOpen ? ' open' : ''}>
+    <summary class="done-group-header">
+      <span class="done-group-arrow" aria-hidden="true">▼</span>
+      <span>Недавние завершённые</span>
+      <span class="done-group-count">${recent.length}</span>
+    </summary>
+    <div class="done-group-items">${items}</div>
+  </details>`;
+  enhanceDoneItemsWithNotes(recent.map(entry => entry.task));
 
-  const nextToArchive = recent.at(-1);
-  if (nextToArchive) {
-    const delay = nextToArchive.completedAt + DONE_ARCHIVE_AGE - now;
-    doneArchiveTimer = setTimeout(renderDone, Math.min(delay, DONE_ARCHIVE_AGE));
-  }
+  const delay = recent.at(-1).completedAt + DONE_ARCHIVE_AGE - now;
+  doneArchiveTimer = setTimeout(renderDone, Math.min(delay, DONE_ARCHIVE_AGE));
 }
 
 function enhanceDoneItemsWithNotes(orderedDoneTasks) {
@@ -1416,6 +1409,67 @@ function exportData() {
   a.href = URL.createObjectURL(blob);
   a.download = 'ppo-tasks-' + new Date().toISOString().slice(0, 10) + '.json';
   a.click();
+}
+
+function archiveNoteText(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html || '';
+  template.content.querySelectorAll('script, style').forEach(node => node.remove());
+  template.content.querySelectorAll('a[href]').forEach(link => {
+    const href = link.getAttribute('href');
+    if (href !== link.textContent.trim()) link.append(` (${href})`);
+  });
+  template.content.querySelectorAll('br, div, p, li, tr, blockquote, h1, h2, h3').forEach(node => node.after('\n'));
+  return template.content.textContent.trim();
+}
+
+function downloadArchive() {
+  const now = Date.now();
+  const archive = getCompletedTasks(now, true);
+  const notice = document.getElementById('task-notice');
+  notice.textContent = '';
+  if (!archive.length) {
+    notice.textContent = 'Архив пока пуст.';
+    return;
+  }
+
+  const entries = archive.map(({ task, completedAt }) => {
+    const project = getClusterInfo(task.cluster).name;
+    const date = Number.isFinite(completedAt) ? formatDate(task.doneAt) : 'Без даты завершения';
+    const metadata = [date, project, task.waitingFor].filter(Boolean).map(escHtml).join(' · ');
+    const notes = archiveNoteText(task.notes);
+    return `<article>
+      <h2>${escHtml(task.text)}</h2>
+      <p class="meta">${metadata}</p>
+      ${notes ? `<p class="notes">${escHtml(notes)}</p>` : ''}
+    </article>`;
+  }).join('\n');
+  const archiveHtml = `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Архив планнера</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 850px; margin: 32px auto; padding: 0 16px; }
+    article { border-top: 1px solid #ddd; padding: 12px 0; overflow-wrap: anywhere; }
+    h2 { font-size: 17px; margin: 0; }
+    .meta { color: #555; margin: 4px 0; }
+    .notes { white-space: pre-wrap; margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <h1>Архив планнера</h1>
+  <p>Дата выгрузки: ${formatDate(now)}. Карточек: ${archive.length}.</p>
+  ${entries}
+</body>
+</html>`;
+  const url = URL.createObjectURL(new Blob([archiveHtml], { type: 'text/html;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `planner-archive-${new Date(now).toISOString().slice(0, 10)}.html`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function backupFullHtml() {
