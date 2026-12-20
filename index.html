@@ -32,6 +32,16 @@
   .controls button:hover { background: #f5f5f5; }
   .controls button.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
 
+  .owner-search { margin-bottom: 12px; }
+  .owner-search input {
+    width: min(100%, 260px); padding: 8px 12px; border: 1px solid #d0d5dd;
+    border-radius: 6px; background: #fff; color: inherit; font: inherit; font-size: 14px;
+  }
+  .owner-search-status { margin-left: 8px; color: #555; font-size: 13px; }
+  .board[data-owner-search] .drag-handle,
+  .board[data-owner-search] .add-task-row,
+  .board[data-owner-search] ~ .done-section { display: none; }
+
   .board {
     display: flex;
     gap: 16px;
@@ -457,6 +467,11 @@
   <button onclick="signOutPlanner()">Выйти</button>
 </div>
 
+<div class="owner-search">
+  <input type="search" id="owner-search" aria-label="Поиск открытых задач по фамилии" placeholder="Поиск по фамилии" list="task-owner-options" autocomplete="off">
+  <span class="owner-search-status" id="owner-search-status" role="status"></span>
+</div>
+
 <div id="task-notice" class="task-notice" role="status"></div>
 <div id="loading" style="text-align:center;padding:40px;color:#999;">
   <div>Загрузка…</div>
@@ -806,6 +821,10 @@ function getClusterTaskCount(clusterId, options = {}) {
 
 function renderBoard() {
   const board = document.getElementById('board');
+  const ownerQuery = taskOwnerSearchKey(document.getElementById('owner-search').value);
+  board.toggleAttribute('data-owner-search', Boolean(ownerQuery));
+  document.querySelector('.controls button.active')?.classList.remove('active');
+  if (!ownerQuery) document.getElementById('btn-' + currentView)?.classList.add('active');
   const focusedButton = document.activeElement?.closest('.task-wait');
   const focusedTask = focusedButton?.closest('.task');
   const weekStart = moscowWeekStart(Date.now());
@@ -813,17 +832,25 @@ function renderBoard() {
   if (currentView === 'done') { board.style.display = 'none'; } else { board.style.display = ''; }
 
   let filtered = tasks.filter(t => !t.done);
-  if (currentView === 'urgent') filtered = filtered.filter(t => t.priority === 'urgent');
-  if (currentView === 'important') filtered = filtered.filter(t => t.priority === 'important');
-  if (currentView === 'backlog') filtered = filtered.filter(t => !t.priority);
-  if (currentView === 'waiting') filtered = filtered.filter(isWaiting);
-  if (currentView === 'week') {
-    filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent');
+  if (ownerQuery) {
+    filtered = filtered.filter(t => taskOwnerSearchKey(t.waitingFor || '').includes(ownerQuery));
+  } else {
+    if (currentView === 'urgent') filtered = filtered.filter(t => t.priority === 'urgent');
+    if (currentView === 'important') filtered = filtered.filter(t => t.priority === 'important');
+    if (currentView === 'backlog') filtered = filtered.filter(t => !t.priority);
+    if (currentView === 'waiting') filtered = filtered.filter(isWaiting);
+    if (currentView === 'week') {
+      filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent');
+    }
   }
+  document.getElementById('owner-search-status').textContent = ownerQuery
+    ? filtered.length ? `Найдено: ${filtered.length}` : 'Открытые задачи не найдены'
+    : '';
 
   const clusters = window.CLUSTERS || DEFAULT_CLUSTERS;
   clusters.forEach(cluster => {
     let clusterTasks = filtered.filter(t => t.cluster === cluster.id);
+    if (ownerQuery && !clusterTasks.length) return;
     const pWeight = { urgent: 0, deferred: 1, important: 2, '': 3 };
     clusterTasks.sort((a, b) => {
       const pa = pWeight[a.priority] ?? 3;
@@ -834,7 +861,7 @@ function renderBoard() {
 
     const div = document.createElement('div');
     div.className = 'cluster';
-    div.draggable = true;
+    div.draggable = !ownerQuery;
     div.dataset.clusterId = cluster.id;
     div.innerHTML = `
       <div class="cluster-header">
@@ -884,7 +911,7 @@ function renderBoard() {
 
     // Task reorder within column
     listEl.addEventListener('dragover', e => {
-      if (e.dataTransfer.types.includes('cluster-id')) return;
+      if (ownerQuery || e.dataTransfer.types.includes('cluster-id')) return;
       e.preventDefault();
       listEl.classList.add('drag-over');
       // Visual indicator: show where task will be dropped
@@ -905,7 +932,7 @@ function renderBoard() {
     });
 
     listEl.addEventListener('drop', e => {
-      if (e.dataTransfer.types.includes('cluster-id')) return;
+      if (ownerQuery || e.dataTransfer.types.includes('cluster-id')) return;
       e.preventDefault();
       listEl.classList.remove('drag-over');
       const taskId = e.dataTransfer.getData('text/plain');
@@ -931,7 +958,11 @@ function renderBoard() {
       db.ref().update(updates);
     });
 
-    clusterTasks.forEach(task => { listEl.appendChild(createTaskElement(task, weekStart)); });
+    clusterTasks.forEach(task => {
+      const card = createTaskElement(task, weekStart);
+      card.draggable = !ownerQuery;
+      listEl.appendChild(card);
+    });
   });
   if (focusedTask) {
     const replacement = [...board.querySelectorAll('.task')].find(card => card.dataset.taskId === focusedTask.dataset.taskId);
@@ -940,7 +971,8 @@ function renderBoard() {
       toggleActionsMobile(replacement.querySelector('.task-actions-toggle'));
     }
     const action = replacement?.querySelector('.task-wait');
-    (action?.getClientRects().length ? action : (replacement ?? viewButton)).focus({ preventScroll: true });
+    const fallback = ownerQuery ? document.getElementById('owner-search') : viewButton;
+    (action?.getClientRects().length ? action : (replacement ?? fallback)).focus({ preventScroll: true });
   }
   newMarkExpiry = weekStart + 7 * DAY_MS;
   refreshNewMarks();
@@ -967,7 +999,6 @@ function createTaskElement(task, weekStart) {
   else if (task.priority === 'deferred') cls += ' priority-deferred';
   div.className = cls;
   div.tabIndex = 0;
-  div.draggable = true;
   div.dataset.taskId = task.id;
   const waiting = isWaiting(task);
   const waitLabel = waiting ? 'Вернуть в работу' : 'Поставить на паузу';
@@ -1120,9 +1151,7 @@ function toggleDoneCollapse() {
 function showView(view) {
   currentView = view;
   document.getElementById('task-notice').textContent = '';
-  document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
-  const btn = document.getElementById('btn-' + view);
-  if (btn) btn.classList.add('active');
+  document.getElementById('owner-search').value = '';
   renderBoard();
 }
 
@@ -1173,6 +1202,10 @@ document.addEventListener('keydown', e => {
 
 function taskOwnerKey(name) {
   return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
+}
+
+function taskOwnerSearchKey(name) {
+  return taskOwnerKey(name).replace(/ё/g, 'е');
 }
 
 function isTaskOwnerSurname(value) {
@@ -1474,6 +1507,7 @@ auth.onAuthStateChanged(user => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshNewMarks();
 });
+document.getElementById('owner-search').addEventListener('input', renderBoard);
 </script>
 </body>
 </html>
