@@ -447,7 +447,7 @@
 
 <div class="controls">
   <button id="btn-all" class="active" onclick="showView('all')">Все</button>
-  <button id="btn-week" onclick="showView('week')" title="К цели и срочно">🟠 Эта неделя</button>
+  <button id="btn-week" onclick="showView('week')" title="К цели и срочно · Срочная обязаловка">🟠🔴 Эта неделя</button>
   <button id="btn-urgent" onclick="showView('urgent')" title="Отсрочка на день-два создаст проблему, связи с текущей целью нет">🔴 Срочная обязаловка</button>
   <button id="btn-important" onclick="showView('important')" title="Двигает к цели, можно запланировать">🟢 К цели</button>
   <button id="btn-backlog" onclick="showView('backlog')" title="Нет связи с текущей целью и близкого риска">⬜ Бэклог</button>
@@ -504,7 +504,8 @@
           <option value="waiting">⏳ Ждём</option>
         </select>
         <label for="modal-owner">Чья задача</label>
-        <input type="text" id="modal-owner" placeholder="Фамилия">
+        <input type="text" id="modal-owner" list="task-owner-options" autocomplete="off" placeholder="Выбери или введи фамилию">
+        <datalist id="task-owner-options"></datalist>
         <label>Срок</label>
         <input type="date" id="modal-deadline">
       </div>
@@ -627,6 +628,8 @@ const DEFAULT_CLUSTERS = [
 
 // Загружено из Контекст/ppo-tasks-2026-04-11.json
 let tasks = [];
+let savedTaskOwners = [];
+const TASK_OWNERS_STORAGE = 'planner-task-owners';
 let currentView = 'all';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -708,6 +711,7 @@ function initFirebase() {
       if (!('notes' in t)) t.notes = '';
       if (!('done' in t)) t.done = false;
     });
+    renderTaskOwnerOptions();
     if (!fbReady) { fbReady = true; finishLoad(); }
     renderBoard();
     renderDone();
@@ -717,6 +721,13 @@ function initFirebase() {
     tasks = [];
     if (!fbReady) { fbReady = true; finishLoad(); }
     renderBoard(); renderDone();
+  });
+
+  db.ref('taskOwners').on('value', snap => {
+    savedTaskOwners = Object.values(snap.val() || {});
+    renderTaskOwnerOptions();
+  }, err => {
+    console.warn('Could not read the shared task owner directory:', err);
   });
 
   db.ref('clusters').once('value').then(snap => {
@@ -794,7 +805,7 @@ function renderBoard() {
   if (currentView === 'backlog') filtered = filtered.filter(t => !t.priority);
   if (currentView === 'waiting') filtered = filtered.filter(isWaiting);
   if (currentView === 'week') {
-    filtered = filtered.filter(t => t.priority === 'deferred');
+    filtered = filtered.filter(t => t.priority === 'deferred' || t.priority === 'urgent');
   }
 
   const clusters = window.CLUSTERS || DEFAULT_CLUSTERS;
@@ -1147,17 +1158,79 @@ document.addEventListener('keydown', e => {
   }
 });
 
-function saveModal() {
+function taskOwnerKey(name) {
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
+}
+
+function localTaskOwners() {
+  try {
+    const owners = JSON.parse(localStorage.getItem(TASK_OWNERS_STORAGE) || '[]');
+    return Array.isArray(owners) ? owners : [];
+  } catch {
+    return [];
+  }
+}
+
+function taskOwnerNames() {
+  const names = new Map();
+  for (const value of [...savedTaskOwners, ...localTaskOwners(), ...tasks.map(task => task.waitingFor)]) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+    const name = value.trim();
+    const key = taskOwnerKey(name);
+    if (!names.has(key)) names.set(key, name);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, 'ru'));
+}
+
+function renderTaskOwnerOptions() {
+  const options = taskOwnerNames().map(name => {
+    const option = document.createElement('option');
+    option.value = name;
+    return option;
+  });
+  document.getElementById('task-owner-options').replaceChildren(...options);
+}
+
+async function rememberTaskOwner(name) {
+  const key = taskOwnerKey(name);
+  if (!key || savedTaskOwners.some(value => typeof value === 'string' && taskOwnerKey(value) === key)) return;
+  try {
+    await db.ref('taskOwners').push(name);
+  } catch (error) {
+    console.warn('Could not save the task owner to Firebase:', error);
+    try {
+      const owners = localTaskOwners();
+      if (!owners.some(value => typeof value === 'string' && taskOwnerKey(value) === key)) {
+        localStorage.setItem(TASK_OWNERS_STORAGE, JSON.stringify([...owners, name]));
+      }
+      renderTaskOwnerOptions();
+      document.getElementById('task-notice').textContent = 'Фамилия добавлена в справочник этого браузера. Общий справочник сейчас недоступен.';
+    } catch (storageError) {
+      console.warn('Could not save the local task owner:', storageError);
+    }
+  }
+}
+
+async function saveModal() {
   if (!editingTaskId) return;
-  fbUpdateTask(editingTaskId, {
+  const ownerInput = document.getElementById('modal-owner').value.trim();
+  const owner = taskOwnerNames().find(name => taskOwnerKey(name) === taskOwnerKey(ownerInput)) ?? ownerInput;
+  const save = fbUpdateTask(editingTaskId, {
     text: document.getElementById('modal-text').value.trim(),
     notes: normalizeNotesHtml(document.getElementById('modal-notes').innerHTML),
     priority: document.getElementById('modal-priority').value,
     status: document.getElementById('modal-status').value,
-    waitingFor: document.getElementById('modal-owner').value.trim(),
+    waitingFor: owner,
     deadline: document.getElementById('modal-deadline').value,
   });
   closeModal();
+  try {
+    await save;
+    if (owner) await rememberTaskOwner(owner);
+  } catch (error) {
+    console.error('Could not save the task:', error);
+    document.getElementById('task-notice').textContent = 'Не удалось сохранить задачу. Попробуй ещё раз.';
+  }
 }
 
 function isWaiting(task) {
@@ -1284,7 +1357,7 @@ function deleteClusterFromModal() {
 }
 
 function exportData() {
-  const data = { clusters: window.CLUSTERS || DEFAULT_CLUSTERS, tasks, exportedAt: new Date().toISOString() };
+  const data = { clusters: window.CLUSTERS || DEFAULT_CLUSTERS, tasks, taskOwners: taskOwnerNames(), exportedAt: new Date().toISOString() };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1293,7 +1366,7 @@ function exportData() {
 }
 
 function backupFullHtml() {
-  const data = { clusters: window.CLUSTERS || DEFAULT_CLUSTERS, tasks };
+  const data = { clusters: window.CLUSTERS || DEFAULT_CLUSTERS, tasks, taskOwners: taskOwnerNames() };
   const dataStr = JSON.stringify(data, null, 2);
   const now = new Date().toLocaleString('ru-RU');
   const dateSlug = new Date().toISOString().slice(0, 10);
@@ -1323,7 +1396,9 @@ function backupFullHtml() {
   lines.push('<p>3. Открой консоль (F12) и вставь:</p>');
   lines.push('<pre>db.ref(\'tasks\').remove().then(() => db.ref(\'tasks\').set(window.BACKUP_DATA.tasks))</pre>');
   lines.push('<p>4. Для колонок:</p>');
-  lines.push('<pre>db.ref(\'clusters\').set(Object.fromEntries(window.BACKUP_DATA.clusters.map(c => [c.id, c])))</pre></div>');
+  lines.push('<pre>db.ref(\'clusters\').set(Object.fromEntries(window.BACKUP_DATA.clusters.map(c => [c.id, c])))</pre>');
+  lines.push('<p>5. Для справочника фамилий:</p>');
+  lines.push('<pre>Promise.all(window.BACKUP_DATA.taskOwners.map(name => db.ref(\'taskOwners\').push(name)))</pre></div>');
   lines.push('<div class="card"><h2>Сырые данные</h2>');
   lines.push('<pre>' + escHtml(dataStr) + '</pre></div>');
   lines.push('<button class="btn" onclick="downloadJson()">Скачать JSON</button>');
